@@ -1,0 +1,36 @@
+(version 1)
+# Karti Labs house PCB rules: buildable at JLCPCB and PCBWay standard pricing (checked 2026-11-30).
+# Copy next to <project>.kicad_pro as <project>.kicad_dru. Anything tighter is an exception: document it in
+# docs/dfm/pcb.md with the reason and the fab tier/cost it requires.
+
+(rule "Karti track width"
+  (constraint track_width (min 0.127mm)))
+
+(rule "Karti copper clearance"
+  (constraint clearance (min 0.127mm)))
+
+(rule "Karti via drill"
+  (condition "A.Type == 'Via'")
+  (constraint hole_size (min 0.3mm)))
+
+(rule "Karti via diameter"
+  (condition "A.Type == 'Via'")
+  (constraint via_diameter (min 0.6mm)))
+
+(rule "Karti annular ring"
+  (constraint annular_width (min 0.15mm)))
+
+(rule "Karti PTH drill"
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
+  (constraint hole_size (min 0.3mm)))
+
+(rule "Karti hole to hole"
+  (constraint hole_to_hole (min 0.5mm)))
+
+(rule "Karti copper to edge"
+  (constraint edge_clearance (min 0.5mm)))
+
+(rule "Karti silkscreen text"
+  (layer "?.Silkscreen")
+  (constraint text_height (min 1.0mm))
+  (constraint text_thickness (min 0.15mm)))

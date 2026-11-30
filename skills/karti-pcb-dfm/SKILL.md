@@ -1,0 +1,82 @@
+---
+name: karti-pcb-dfm
+description: PCB design-for-manufacture and design-for-assembly for Karti Labs boards built at JLCPCB or PCBWay — house fab rules (and the KiCad .kicad_dru that enforces them), stackup and impedance, panelization and fiducials, assembly-friendly placement, test points and programming access, and BOM sourcing against JLC assembly stock (basic vs extended parts). Use when laying out or reviewing a board, before ordering boards or assembly, when choosing parts, or when preparing the PCB section of an EVT/DVT gate review.
+---
+
+# PCB DFM / DFA
+
+Design to the **cheapest standard tier** of both fabs. A board that only one fab can build, or that needs an
+advanced tier, is an exception that must be written down with its reason and cost.
+
+## House rules (enforced by KiCad)
+
+Install `templates/hardware/karti.kicad_dru` (scott repo) next to the project as `<project>.kicad_dru`.
+KiCad and `run_drc` pick it up automatically.
+
+| Item | Karti default | Fab floor (don't design here without a reason) |
+|---|---|---|
+| Track / space | ≥ 0.15 mm preferred, 0.127 mm minimum | JLC ~0.09 mm (4–6L), PCBWay 0.1 mm |
+| Via | 0.3 mm drill / 0.6 mm pad | 0.2 mm drill at both, often extra cost |
+| Annular ring | ≥ 0.15 mm | ~0.13 mm |
+| Hole to hole | ≥ 0.5 mm | PCBWay 0.45 (PTH) / 0.30 (via) |
+| Copper to board edge | ≥ 0.5 mm | ~0.3–0.45 mm (V-cut needs more) |
+| Silkscreen text | ≥ 1.0 mm tall, ≥ 0.15 mm stroke | JLC 6 mil stroke |
+| Thickness / finish | 1.6 mm FR-4, HASL lead-free; ENIG when fine-pitch / QFN / BGA / edge contacts need it | |
+
+Numbers were read from vendor and community pages on 2026-11-30. **Re-check the live JLCPCB and PCBWay
+capability pages at each gate** and note the date in `docs/dfm/pcb.md`.
+
+## Layout checklist
+
+**Stackup & signal integrity**
+- 4-layer (SIG / GND / PWR / SIG) is the default once there's a radio, a switching regulator or fast edges.
+  2-layer only with an unbroken ground pour and a reason.
+- Use the fab's published stackup when impedance matters (RF feed, USB), and compute widths from it.
+- RF modules: follow the module datasheet keep-out exactly (no copper or traces under the antenna, board edge
+  placement). Don't route anything under it.
+- Switchers: tight hot loop, input cap at the pins, inductor close, feedback away from the switch node.
+
+**Placement for assembly**
+- All SMD on **one side** when possible (one setup fee, one stencil). Heavy and through-hole parts on the top side.
+- Polarized parts in a consistent orientation; pin-1 marks visible after placement.
+- ≥ 0.5 mm courtyard-to-courtyard for 0402/0603 passives; more around QFNs for rework.
+- No parts within 3 mm of a V-score or 5 mm of a rail edge unless the panel has rails.
+- Thermal relief on pads connected to planes (except where heat transfer is the point).
+- Avoid via-in-pad unless the fab is filling/capping it (cost). Never leave open vias in fine-pitch pads.
+
+**Panel & fiducials**
+- Ask JLC/PCBWay to panelize for small boards, or panelize in KiCad with rails and mouse bites.
+- 3 global fiducials (1 mm copper, 2 mm mask opening) on the panel or board; local fiducials near fine-pitch parts.
+- Tooling holes on rails.
+
+**Test & bring-up**
+- Test point on every rail, every reset/boot/enable line, and every bus (I²C, SPI, UART): ≥ 1.0 mm pads,
+  ≥ 2.54 mm pitch where a pogo fixture will land, all on one side.
+- Programming/debug header or pogo pads (ESP32: UART TX/RX, EN, IO0, 3V3, GND) reachable with the
+  enclosure partly assembled.
+- Current-measurement option on the main rail (0 Ω or jumper) for battery-life testing.
+- Board ID: name, revision (`rev A` → `rev B`), date code space, and QR/serial space on silkscreen.
+
+## BOM and sourcing
+
+- Prefer **JLC basic or preferred-extended parts** for passives and common ICs: no feeder fee on economic
+  assembly. Each other extended part type adds a per-type fee (about $1.50–3 at last check). Every one of
+  them must earn its place.
+- Every IC: ≥ 2 sources or a pin-compatible alternate recorded in `docs/architecture/parts.md`; lifecycle
+  "active"; stock > 10× the planned build.
+- Standardize values: one 0.1 µF, one 1 µF, one 10 µF, a short list of resistors. Fewer line items means a
+  cheaper, more reliable assembly.
+- 0402 is the floor for hand rework; prefer 0603 where space allows on prototypes.
+- Public BOM lists manufacturer + MPN only. Distributor part numbers and prices go to Karti Ops.
+
+## Before ordering (paste into the PR)
+
+1. `run_drc` with house rules: 0 errors, every warning explained.
+2. `run_erc`: 0 errors.
+3. Schematic parity clean (no `net_conflict`).
+4. Gerbers + drill + pick-and-place + BOM exported from CI artifacts and opened in a Gerber viewer.
+5. Board STEP checked against the enclosure (`karti-mechanical`).
+6. Order **and** stencil decisions noted; Ty places the order.
+
+Sources: https://jlcpcb.com/capabilities/pcb-capabilities · https://www.pcbway.com/capabilities.html ·
+https://jlcpcb.com/help/article/pcb-assembly-price

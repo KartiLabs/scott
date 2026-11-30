@@ -7,7 +7,7 @@ parts data).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
 
-## What's in v0.1
+## What's included
 
 | Piece | What it does |
 |---|---|
@@ -15,6 +15,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
 | `KartiFusion` Fusion add-in | Local, token-protected bridge the Fusion tools talk to (`fusion/KartiFusion`) |
 | `karti-lifecycle` skill | The gate process, repo layout, and rules of engagement (branch → PR, Ty approves gates, public/private data) |
 | `karti-mechanical` skill | Fusion workflow, required export set per process, tolerance policy, DFM/DFA checks |
+| `karti-pcb-dfm` skill | House PCB rules (JLC/PCBWay standard tier), stackup, panel, test points, BOM sourcing, pre-order checklist |
+| `karti-industrial-design` skill | Form language, CMF, interaction, open-to-extend rules, markings, packaging |
+| `karti-dfa-review` skill | Scored assembly review (min-part test, timing, design efficiency, simplifications) |
+| `karti-compliance` skill | FCC/ISED/CE/UKCA, modular radio approval, batteries (IEC 62133-2, UN 38.3), labels, compliance file |
+| `templates/` | `hardware/karti.kicad_dru` house DRC rules · `mechanical/tolerances.yml` tolerance policy |
 | `kicad-checks` skill | How to triage and fix ERC/DRC categories safely, with before/after proof |
 
 ## Install (each machine)
