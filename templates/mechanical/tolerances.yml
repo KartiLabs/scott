@@ -1,0 +1,48 @@
+# Karti Labs tolerance policy (copy to <product>/mechanical/tolerances.yml)
+#
+# Rule: design to these process DEFAULTS. Anything tighter goes in `exceptions` with a reason and its cost
+# impact. Every drawing's title block states the general tolerance used ("Unless otherwise specified: ...").
+# Sources were read on 2026-11-30; re-check at each gate (vendors change their pages).
+
+defaults:
+  cnc:
+    standard: "ISO 2768-mK"          # linear/angular class m, geometric class K
+    surface_finish: "Ra 6.3 um (as machined)"
+    vendors:
+      pcbway: "ISO 2768: m for linear/angular/radius/chamfer, K for geometric; Ra 6.3 default"
+      jlccnc: "References ISO 2768 (f/m/c, H/K/L); default class not stated, so specify mK on drawings"
+    notes: "Hubs defaults metals to 2768-f, but Karti uses mK and tightens per feature only when needed."
+
+  print_3d:                           # JLC3DP published accuracy (pages disagree slightly; use the looser)
+    sla_resin:  { within_100mm: "±0.2 mm", above_100mm: "±0.3 %" }
+    mjf_nylon:  { within_100mm: "±0.3 mm", above_100mm: "±0.4 %" }
+    fdm:        { within_100mm: "±0.3 mm", above_100mm: "±0.4 %" }
+    notes:
+      - "Holes print undersize: add +0.2 to +0.3 mm to functional holes in print-only variants."
+      - "SLA resin drifts ~0.15-0.2 mm over the first week; don't rely on resin for press fits."
+
+  injection_molding:
+    standard: "ISO 20457 (confirm tolerance group with the molder before tooling)"
+    status: "provisional: no default published by JLC/PCBWay; confirm at DVT tooling review"
+    design_rules:
+      draft_min_deg: 1.0               # 0.5 deg minimum on textured or deep features is NOT ok; use >= 1-2 deg
+      wall_nominal_mm: 2.0
+      wall_variation_max: "±25 % of nominal"
+      rib_thickness_ratio: 0.6         # rib = 50-60 % of adjoining wall
+      boss_wall_ratio: 0.6
+      min_inside_radius_ratio: 0.5     # inside radius >= 0.5 x wall
+
+  sheet_metal:
+    standard: "ISO 2768-m for flat features; bends ±0.2 mm / ±1 deg typical (confirm with vendor)"
+
+exceptions: []
+#  - feature: "Bearing bore, housing.step, Ø22"
+#    tolerance: "H7"
+#    why: "Press fit for 6201 bearing"
+#    cost_impact: "Reaming op, roughly +5-10 % on that part"
+
+sources:
+  - https://www.pcbway.com/helpcenter/cnc_engineering_questions/ISO_2768_General_Tolerances_for_CNC_Machining.html
+  - https://jlccnc.com/help/article/ISO-2768-Tolerance-Standards-for-CNC-Machining
+  - https://jlc3dp.com/capabilities/3d-printing-service
+  - https://jlc3dp.com/help/article/3d-printing-design-guideline

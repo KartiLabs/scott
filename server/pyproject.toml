@@ -1,6 +1,6 @@
 [project]
 name = "karti-hw"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server exposing KiCad (and later Fusion 360) to the Karti Labs design agent"
 requires-python = ">=3.11"
 dependencies = ["mcp==2.3.0", "pyyaml>=6.0"]

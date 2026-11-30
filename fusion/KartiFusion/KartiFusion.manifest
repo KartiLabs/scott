@@ -1,0 +1,11 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "addin",
+  "id": "e16e71a6-5dad-40f8-9ee6-d9032037659a",
+  "author": "Karti Labs",
+  "description": { "": "Local bridge that lets the Karti design agent read, edit and export Fusion designs." },
+  "version": "0.1.0",
+  "runOnStartup": true,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

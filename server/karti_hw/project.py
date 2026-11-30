@@ -39,7 +39,7 @@ class Project:
         }
 
 
-def load(repo: str) -> Project:
+def load(repo: str, need_kicad: bool = True) -> Project:
     root = Path(repo).expanduser().resolve()
     if not root.is_dir():
         raise ProjectError(f"Not a directory: {root}")
@@ -65,6 +65,6 @@ def load(repo: str) -> Project:
         board=pick("board", "*.kicad_pcb"),
         kicad_project=pick("project", "*.kicad_pro"),
     )
-    if not proj.schematic and not proj.board:
+    if need_kicad and not proj.schematic and not proj.board:
         raise ProjectError(f"No KiCad schematic or board found in {root} (looked at karti.yml and hardware/)")
     return proj

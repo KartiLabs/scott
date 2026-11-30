@@ -22,7 +22,7 @@ uses the strongest models as they ship, and Ty can watch and steer every step.
 │              KiCad: kicad-cli (checks, exports)              │
 │                     IPC API (live board edits)       [next]  │
 │                     schematic s-expr edits           [next]  │
-│              Fusion 360: API add-in bridge           [later] │
+│              Fusion 360: KartiFusion add-in bridge   [v0.1] │
 │              Parts: DigiKey / Mouser / Nexar         [later] │
 │              SolidWorks adapter (Windows)            [later] │
 ├──────────────────────────────────────────────────────────────┤
@@ -31,6 +31,13 @@ uses the strongest models as they ship, and Ty can watch and steer every step.
 │  Private     Karti Ops: supplier BOMs, quotes, COGS  [later] │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+## Fusion bridge
+
+`fusion/KartiFusion` is a Fusion add-in (linked into Fusion's AddIns folder) that listens on
+`127.0.0.1` with a per-user token (`~/.karti/fusion-bridge.json`, mode 600) and runs each request on Fusion's
+main thread. Fusion must be open and signed in. Releases are exported into git; the cloud copy is the
+working copy.
 
 ## Rules of engagement
 
@@ -53,6 +60,9 @@ uses the strongest models as they ship, and Ty can watch and steer every step.
 | `run_drc` | Run DRC with schematic parity; counts plus items (filterable) |
 | `export_outputs` | Schematic PDF, BOM CSV, netlist, board renders into `<repo>/out/` |
 | `list_components` | Every placed part: reference, value, footprint and fields |
+| `fusion_status` / `fusion_parameters` / `fusion_set_parameters` | Talk to Fusion through the KartiFusion add-in |
+| `fusion_run` | Run Python inside Fusion to build or edit geometry |
+| `fusion_export` / `fusion_screenshot` | STEP / 3MF / STL / F3D into `<repo>/mechanical/export/`; viewport images |
 
 The tools only read the design and write to `<repo>/out/`. Edits to the design happen as normal file
 changes in a branch, so every change is visible in the PR diff.
@@ -64,11 +74,11 @@ changes in a branch, so every change is visible in the PR diff.
 2. **v0.2:** schematic editing helpers (safe s-expression edits), KiCad IPC API for board work
    (placement, zones, routing assists), curated `KartiLabs/kicad-lib`.
 3. **v0.3:** parts intelligence: availability, lifecycle, alternates, price breaks (needs distributor APIs).
-4. **v0.4:** Fusion 360 bridge: enclosure from board outline, STEP round-trip, drawings.
+4. **v0.4:** Fusion depth: enclosure from KiCad board STEP, drawings with title-block tolerances, automated
+   DFx geometry checks, karti.co exploded-view pipeline.
 5. **v0.5:** manufacturing pack: work instructions, test plans and fixtures, COGS roll-up into Karti Ops.
 
 ## Open decisions
 
 - Default fab and assembly house(s); this sets the design rules.
 - Distributor API accounts (DigiKey, Mouser and/or Nexar).
-- Fusion 360 license tier and API access on both machines.

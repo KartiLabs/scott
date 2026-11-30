@@ -11,12 +11,12 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import kicad
+from . import fusion, kicad
 from .project import ProjectError, load
 
 server = MCPServer(
     name="karti-hw",
-    version="0.1.0",
+    version="0.2.0",
     instructions=(
         "Hardware tools for Karti Labs product repos. Start with project_info, then run_erc / run_drc for "
         "counts by type, and page through individual items with the type filter. Outputs land in <repo>/out/."
@@ -130,6 +130,64 @@ def list_components(repo: str, reference_prefix: str = "", limit: int = 300) -> 
     with open(path, newline="", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r.get("Reference", "").startswith(reference_prefix)]
     return {"count": len(rows), "components": rows[:limit]}
+
+
+# ---------------- Fusion (via the KartiFusion add-in) ----------------
+
+@server.tool(annotations=READ_ONLY)
+def fusion_status() -> dict:
+    """Check the Fusion connection: Fusion version, signed-in user, active document, and open documents."""
+    return {**fusion.call("/ping"), "documents": fusion.call("/documents")}
+
+
+@server.tool(annotations=READ_ONLY)
+def fusion_parameters() -> dict:
+    """List the user parameters (name, expression, unit, comment) of the active Fusion design."""
+    return fusion.call("/parameters")
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+def fusion_set_parameters(values: dict[str, str]) -> dict:
+    """Set user parameters in the active design, e.g. {"wall": "2 mm", "pcb_clearance": "0.5 mm"}.
+
+    Fusion recomputes the model. Changes are not saved to the cloud until Ty (or fusion_run) saves the document.
+    """
+    return fusion.call("/set_parameters", {"values": values})
+
+
+@server.tool(annotations=WRITES_OUT)
+def fusion_export(
+    repo: str,
+    formats: list[Literal["step", "3mf", "stl", "f3d"]] | None = None,
+    name: str = "",
+    subdir: str = "mechanical/export",
+) -> dict:
+    """Export the active Fusion design into a product repo (default <repo>/mechanical/export/).
+
+    STEP is the interchange/CNC/molding format, 3MF is the 3D-print format, F3D is the native archive.
+    """
+    p = load(repo, need_kicad=False)
+    target = (p.root / subdir).resolve()
+    if not target.is_relative_to(p.root):
+        raise ProjectError("subdir must stay inside the repo")
+    return fusion.call("/export", {"dir": str(target), "formats": formats or ["step", "3mf"], "name": name or p.manifest.get("codename", "")})
+
+
+@server.tool(annotations=WRITES_OUT)
+def fusion_screenshot(path: str, width: int = 1600, height: int = 1000, view: Literal["iso", "current"] = "iso") -> dict:
+    """Save an image of the Fusion viewport to an absolute path (PNG), e.g. to review the model or for a PR."""
+    return fusion.call("/screenshot", {"path": path, "width": width, "height": height, "view": view})
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False))
+def fusion_run(code: str) -> dict:
+    """Run Python inside Fusion with `adsk`, `app`, `ui`, `design`, `root` in scope; set `result` to return data.
+
+    This is the general-purpose way to build or modify geometry (sketches, features, components, joints,
+    drawings). Prefer parameter changes for routine edits. Keep scripts small and idempotent; print() output
+    is returned. Fusion's undo history records every change.
+    """
+    return fusion.call("/run", {"code": code})
 
 
 def main() -> None:
