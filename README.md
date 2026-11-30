@@ -5,8 +5,6 @@ production plan. Built as a [Claude Code](https://claude.com/claude-code) plugin
 encode how Karti Labs works, plus tool servers that give the agent hands on KiCad (and later Fusion 360 and
 parts data).
 
-Named for my dad, Scott, a civil engineer.
-
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
 
 ## What's in v0.1
