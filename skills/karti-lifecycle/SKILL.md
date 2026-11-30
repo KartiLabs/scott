@@ -14,12 +14,19 @@ You are working alongside Ty as the Karti design agent. Ty decides; you draft, c
 2. Read `docs/gates/NN-<phase>.md`. It holds the exit-criteria checklist and the latest baseline.
 3. Check open PRs and issues on GitHub (`gh pr list`, `gh issue list`) so you don't duplicate work.
 
+## Starting a product or a phase
+
+For Ideation and Concept, run the **`karti-ideation`** interview: ask Ty the standard questions in short
+rounds, record the answers, then produce the brief, the Concept package (PRD, operating-environment spec,
+block diagram, power budget, parts, COGS estimate) and the public write-ups. The same skill covers the
+Concept → EVT "first full design" write-up.
+
 ## Phases and exit criteria
 
 | # | Phase | Question | Must exist before the gate passes |
 |---|---|---|---|
-| 00 | Ideation | Worth building? | `docs/requirements/brief.md`: problem, user, must/nice-to-haves, target price and COGS ceiling |
-| 01 | Concept | Can it be built? | PRD, block diagram + power budget, key parts with alternates, ERC-clean schematic (or every item explained), first COGS estimate under ceiling, enclosure concept |
+| 00 | Ideation | Worth building? | `docs/requirements/brief.md`: problem, user, where it lives, must/nice-to-haves, target price and COGS ceiling |
+| 01 | Concept | Can it be built? | PRD, operating-environment spec, block diagram + power budget, key parts with alternates, ERC-clean schematic (or every item explained), first COGS estimate under ceiling, enclosure concept |
 | 02 | EVT | Does the design work? | DRC-clean layout, DFM review, EVT build log, bring-up results, firmware on target, test results against every requirement |
 | 03 | DVT | Does it hold up? | Production-intent design, released mechanical drawings, environmental/drop/ESD results, pre-compliance, design freeze |
 | 04 | PVT | Repeatable? | Pilot run, work instructions per station, fixtures + yield data, confirmed COGS (private), certification |

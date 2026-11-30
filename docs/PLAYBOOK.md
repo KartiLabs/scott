@@ -10,7 +10,7 @@ for yourself.**
 
 - [ ] Claude desktop app (Code tab) or Claude Code CLI, signed in
 - [ ] `karti` plugin enabled (`~/.claude/settings.json` lists the KartiLabs marketplace). In a session, ask
-      *"what karti tools and skills do you have?"*: you should see 11 tools and 8 skills.
+      *"what karti tools and skills do you have?"*: you should see 11 tools and 9 skills.
 - [ ] KiCad 10.0.x, same version on every machine
 - [ ] Fusion open and signed in, **KartiFusion** add-in running (Shift+S → Add-Ins → Run on Startup ticked)
 - [ ] `gh` signed in as `tykartiganer45`; repos cloned under `~/Documents/personal-repos/`
@@ -48,6 +48,12 @@ Full machine setup: [DEV-SETUP.md](https://github.com/KartiLabs/karti.co/blob/ma
 | Merging PRs | Everything up to the merge button |
 
 ## 4. Prompts that work well
+
+**Starting something new**
+- *"I have an idea for a product. Run the ideation interview."* The agent asks the standard questions in
+  rounds of 3–5, then writes the brief, and later the Concept package with block diagram, parts and the
+  idea-to-concept story.
+- *"Sage has no environment spec. Interview me for it."*
 
 **Getting going**
 - *"Read Sage's gate doc and give me the three things most worth doing next, with effort estimates."*
