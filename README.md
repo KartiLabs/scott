@@ -5,7 +5,8 @@ production plan. Built as a [Claude Code](https://claude.com/claude-code) plugin
 encode how Karti Labs works, plus tool servers that give the agent hands on KiCad (and later Fusion 360 and
 parts data).
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap, and
+**[docs/PLAYBOOK.md](docs/PLAYBOOK.md) for how to work with the agent day to day.**
 
 ## What's included
 
@@ -20,6 +21,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
 | `karti-dfa-review` skill | Scored assembly review (min-part test, timing, design efficiency, simplifications) |
 | `karti-compliance` skill | FCC/ISED/CE/UKCA, modular radio approval, batteries (IEC 62133-2, UN 38.3), labels, compliance file |
 | `templates/` | `hardware/karti.kicad_dru` house DRC rules · `mechanical/tolerances.yml` tolerance policy |
+| `karti-journal` skill | Keeps each project's story on karti.co: entries, renders for the evolution view, phase/version |
 | `kicad-checks` skill | How to triage and fix ERC/DRC categories safely, with before/after proof |
 
 ## Install (each machine)
