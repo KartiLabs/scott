@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "karti-hw": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/karti-hw"
+    }
+  }
+}

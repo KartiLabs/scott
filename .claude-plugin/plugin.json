@@ -1,0 +1,9 @@
+{
+  "name": "karti",
+  "description": "Karti Labs hardware design agent: KiCad tools, lifecycle gates (Concept → EVT → DVT → PVT) and house rules for taking devices from idea to production.",
+  "version": "0.1.0",
+  "author": { "name": "Ty Kartiganer", "url": "https://karti.co" },
+  "homepage": "https://github.com/KartiLabs/scott",
+  "license": "MIT",
+  "keywords": ["hardware", "kicad", "pcb", "evt", "dvt", "pvt"]
+}

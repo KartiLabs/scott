@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Starts the karti-hw MCP server, creating its Python environment on first run.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV="${KARTI_HW_VENV:-$HOME/.cache/karti/hw-venv}"
+# Reinstall whenever any server source file changes.
+HASH="$(cd "$ROOT/server" && find . -name '*.py' -o -name pyproject.toml | LC_ALL=C sort | xargs shasum | shasum | cut -c1-12)"
+STAMP="$VENV/.installed-$HASH"
+if [[ ! -f "$STAMP" ]]; then
+  PY="$(command -v python3.12 || command -v python3.13 || command -v python3)"
+  "$PY" -m venv "$VENV" >&2
+  "$VENV/bin/pip" install --quiet --upgrade pip >&2
+  "$VENV/bin/pip" install --quiet "$ROOT/server" >&2
+  rm -f "$VENV"/.installed-* && touch "$STAMP"
+fi
+exec "$VENV/bin/python" -m karti_hw "$@"

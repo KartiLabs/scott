@@ -1,0 +1,13 @@
+[project]
+name = "karti-hw"
+version = "0.1.0"
+description = "MCP server exposing KiCad (and later Fusion 360) to the Karti Labs design agent"
+requires-python = ">=3.11"
+dependencies = ["mcp==2.3.0", "pyyaml>=6.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["karti_hw"]

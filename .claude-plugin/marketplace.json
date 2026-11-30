@@ -1,0 +1,9 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "kartilabs",
+  "description": "Karti Labs plugins",
+  "owner": { "name": "Ty Kartiganer", "url": "https://karti.co" },
+  "plugins": [
+    { "name": "karti", "source": "./", "description": "Karti Labs hardware design agent" }
+  ]
+}
