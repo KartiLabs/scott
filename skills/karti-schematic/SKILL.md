@@ -62,6 +62,13 @@ someone can work from, and it is almost entirely what a reviewer reacts to.
 **Blocks**
 - Every functional block carries a **title in a bordered bar** above it: `RECTIFIER`, `5V BUCK REG.`,
   `BATTERY PMIC`, `USB-C`, `LEVEL SHIFTING`. A block with no name is a block with no reason to exist.
+- **The border is never narrower than its own title bar.** A short circuit with a long name - a
+  4-pin header and one capacitor under `UART HEADER` - leaves the bar hanging past the border, so
+  the thing meant to contain the block is the thing sticking out of it. Size the box to
+  `max(content, title bar)`, and measure the block's footprint with the bar included.
+- **A block's border encloses everything in the block**, its ground symbols, net labels and wires
+  included - not just its symbols. Decide membership when each item is *drawn*; inferring it later
+  from a netlist or an ownership map leaves every box cutting off its own grounds.
 - Blocks **tile the whole sheet** in a loose grid, roughly three columns, with even whitespace between
   them. A sheet whose content sits in a band at the top with half the page empty is not composed; it is
   packed. Pick the sheet size that the content fills — do not spread one block over A2.
