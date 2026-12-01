@@ -106,6 +106,21 @@ placer announcing on the drawing that it failed.
 - **Make the composition explicit data**, reviewed like the netlist: each sheet declares its blocks,
   each block its title, its members and which idiom draws it (`ic_with_labels`, `cap_comb`, `tiled`,
   `network`, `connector`). The generator renders that composition; it does not invent one.
+- **Stacked pins are one node, and you wire them once.** Several stock KiCad symbols put
+  multiple pins at a single coordinate deliberately: `USB_C_Receptacle_USB2.0_16P` stacks its four
+  grounds at one point and its four shield pins at another, and module symbols do it with their
+  ground pins. A generator that draws a terminator per pin lays four identical wires and four
+  ground symbols on top of each other. Draw the first pin at each coordinate, skip the rest - and
+  if two pins at one coordinate carry **different** nets, stop and report it: that is a short the
+  symbol is hiding, and nothing downstream will see it.
+- **A power symbol needs clearance, and the stub that reaches it needs to be safe.** GND draws
+  downward and every other rail draws upward, so a rail symbol one grid below a part draws back up
+  through it. Step out until the graphic has room - but bound the step by a wire-safety check,
+  because a longer stub is a longer wire and a wire ENDPOINT landing on a foreign wire is a T.
+  Lengthening these stubs without that check merged GND into an ADC net.
+- **Measure a reserved row by what it draws, not by its pitch.** A row pitch includes the *next*
+  row's lead-in. Using it to find where a block ends reserves space nothing occupies, and the next
+  thing starts below the hole.
 - **Render idioms, do not search.** A capacitor comb is drawn by formula. Regular geometry is what
   reads as drawn by a person, and it is also what makes the output stable between runs.
 - **A part with no block is a hard error**, not a leftover bank. If the generator cannot place it, the
