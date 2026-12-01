@@ -44,6 +44,24 @@ capability pages at each gate** and note the date in `docs/dfm/pcb.md`.
 - Thermal relief on pads connected to planes (except where heat transfer is the point).
 - Avoid via-in-pad unless the fab is filling/capping it (cost). Never leave open vias in fine-pitch pads.
 
+**Placement checks DRC will not do for you**
+
+DRC checks copper rules. It does **not** check that a part is on the board. On Sage it reported zero
+problems while an IC had 14 pads hanging over the battery cut-out and two parts sat past a corner chamfer —
+both unassemblable, both caught by eye on a render, neither by any tool.
+
+- **Validate every pad against the real outline polygon**, chamfers, cut-outs and slots included. A
+  rectangular approximation of the board is how parts end up past a chamfer.
+- **Validate pre-placed and fixed parts too.** It is tempting to check only what an auto-placer moved;
+  fixed parts are exactly the ones nobody re-checks.
+- **Obstacle boxes must honour rotation**, and be aware that KiCad stores pad angles **absolutely**, not
+  relative to the footprint — rotating a part in a script without rotating its pads produced 71 shorts
+  before anyone noticed.
+- **A board cut-out must be on `Edge.Cuts`.** On `Cmts.User` it looks right in the editor, passes DRC, and
+  is fabricated solid.
+- **Look at a render or plot before calling a layout done.** Both placement defects above were obvious in
+  one picture and invisible in every numeric check.
+
 **Panel & fiducials**
 - Ask JLC/PCBWay to panelize for small boards, or panelize in KiCad with rails and mouse bites.
 - 3 global fiducials (1 mm copper, 2 mm mask opening) on the panel or board; local fiducials near fine-pitch parts.
@@ -55,6 +73,12 @@ capability pages at each gate** and note the date in `docs/dfm/pcb.md`.
 - Programming/debug header or pogo pads (ESP32: UART TX/RX, EN, IO0, 3V3, GND) reachable with the
   enclosure partly assembled.
 - Current-measurement option on the main rail (0 Ω or jumper) for battery-life testing.
+- **At EVT, over-provision test points and jumpers deliberately.** They are nearly free at fab and they
+  decide whether a bring-up surprise costs an afternoon or a board spin. Assume you will need to change
+  filtering, terminations and bias networks on the bench.
+- **Confirm in the netlist that each jumper is genuinely in series** — a 0R with both ends on the same net
+  draws identically, passes every check, and interrupts nothing when lifted. Same for a test point that
+  sits on a different net from the one its label claims. See `karti-schematic`.
 - Board ID: name, revision (`rev A` → `rev B`), date code space, and QR/serial space on silkscreen.
 
 ## BOM and sourcing

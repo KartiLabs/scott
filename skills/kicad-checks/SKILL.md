@@ -5,6 +5,13 @@ description: Run and triage KiCad ERC/DRC for a Karti Labs product with the kart
 
 # KiCad checks and triage
 
+> **ERC and DRC are hygiene metrics, not evidence.** A clean run says the rules that exist passed. On a
+> real Karti board both were silent on a scrambled connector footprint, a reversed Schottky, two
+> thermistors in parallel defeating a PMIC's thermal protection, a 0R jumper shorted across itself, and
+> parts placed over a battery cut-out. Clearing ERC is the start of a review, never the end of one. For
+> the independent checks that catch these, and for the drawing standard a sheet must meet, see
+> **`karti-schematic`**.
+
 ## Tools (karti-hw MCP server)
 
 - `project_info(repo)`: resolve files from `karti.yml`, KiCad version
@@ -34,13 +41,27 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 | `unresolved_variable` | Text like `${SOMETHING}` with no value (common after Altium import) | Define it in project text variables, or replace with plain text if it was an Altium parameter |
 | `pin_not_connected` | An input or unspecified pin left floating | Connect it per the datasheet, or place a no-connect flag **only if the datasheet allows it floating** |
 | `unconnected_wire_endpoint` | Dangling wire stubs | Delete stub or connect it; check it wasn't meant to join a net |
-| `endpoint_off_grid` | Import used a different grid | Cosmetic; fix opportunistically while editing that area; document in gate doc |
-| `lib_symbol_issues` | Symbols are embedded, not from a library | Expected until parts move to `KartiLabs/kicad-lib`; document, don't suppress |
+| `endpoint_off_grid` | Import used a different grid, **or** a generator used a step that isn't a grid multiple | Cosmetic in a hand-drawn import. In generated output it is a bug and reaches zero: snap the symbol *origin* (library pins are on-grid relative to it, so the pins and their wires follow). On one board a single `fx += 30.0` step produced all 63 remaining off-grid endpoints |
+| `lib_symbol_issues` | Symbols are embedded and disagree with the library they came from | Not inherently permanent. Regenerating the library and the sheets from one source cleared 234 of these in a single pass. Document only what you cannot regenerate |
+| `pin_to_pin` (Output ↔ Power output) | A `PWR_FLAG` was added to a rail that already has a driver, **or** a supply pin is typed `output` instead of `power_out` | Fix the pin type at the symbol; don't flag a rail that is genuinely driven. See the electrical-type table in `karti-schematic` |
+| annotation warning on netlist export | A reference KiCad can't parse as prefix + number — e.g. `TP_VBUS` — makes the **whole schematic** count as unannotated | Rename to `TP1`, `TP2`…, put the meaning in the Value field. Easy to ignore and it undermines every reference-based tool |
 | `net_conflict` (parity) | Board nets differ from schematic | Board must be updated from the schematic (Tools → Update PCB from Schematic in the GUI). Ask Ty to run it, or do it only with an approved approach. Don't hand-edit nets in the board file |
 | `footprint_symbol_field_mismatch` | Fields differ between schematic and board | Resolved by Update PCB from Schematic |
 | `unconnected_items` | Unrouted connections | Layout work, not a check fix |
 | `malformed_courtyard` | Vendor footprint courtyard not a closed shape | Fix in the footprint library, then update footprints on the board |
 | `solder_mask_bridge` | Mask web too thin between pads | Check fab capability; often expected for fine-pitch ICs (allow per footprint) |
+
+## Before you call it clean
+
+- **Don't accept a warning class as permanent because an import produced it.** Off-grid endpoints,
+  embedded-symbol issues and annotation warnings all reached zero on Sage once the sheets were generated
+  from one source. "Document, don't suppress" applies to what you genuinely cannot fix, and shrinks as
+  tooling improves — re-test the assumption rather than inheriting it.
+- **A warning you leave must be explained in the gate doc**, with the reason, not just counted.
+- **Run the independent checks too** (`karti-schematic`): netlist against the baseline, netlist against the
+  design tables pin-for-pin, symbol pins against the datasheet. ERC does not look at any of these.
+- **Measure HEAD yourself for the "before" number.** Quoting a number from earlier in the conversation is
+  how a PR ends up with a before/after that nobody can reproduce.
 
 ## Editing KiCad 10 files safely
 
