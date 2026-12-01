@@ -10,7 +10,9 @@ if [[ ! -f "$STAMP" ]]; then
   PY="$(command -v python3.12 || command -v python3.13 || command -v python3)"
   "$PY" -m venv "$VENV" >&2
   "$VENV/bin/pip" install --quiet --upgrade pip >&2
-  "$VENV/bin/pip" install --quiet "$ROOT/server" >&2
+  # --prefer-binary: pip otherwise picks a newer source distribution over an older wheel, and
+  # building cryptography from source needs a Rust toolchain most machines don't have.
+  "$VENV/bin/pip" install --quiet --prefer-binary "$ROOT/server" >&2
   rm -f "$VENV"/.installed-* && touch "$STAMP"
 fi
 exec "$VENV/bin/python" -m karti_hw "$@"
