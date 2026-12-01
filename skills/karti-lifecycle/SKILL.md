@@ -21,6 +21,21 @@ rounds, record the answers, then produce the brief, the Concept package (PRD, op
 block diagram, power budget, parts, COGS estimate) and the public write-ups. The same skill covers the
 Concept → EVT "first full design" write-up.
 
+### Which skill for which task
+
+| Task | Skill |
+|---|---|
+| Drawing, generating, redrawing, importing or reviewing a schematic | `karti-schematic` |
+| Triaging ERC/DRC counts and categories | `kicad-checks` |
+| Board layout, placement, stackup, test points, BOM sourcing | `karti-pcb-dfm` |
+| Enclosures, parts, tolerances, PCB-to-enclosure fit | `karti-mechanical` |
+| Form, CMF, markings, packaging | `karti-industrial-design` |
+| Scored assembly review | `karti-dfa-review` |
+| Radio/battery approval and the compliance file | `karti-compliance` |
+| Project story and renders on karti.co | `karti-journal` |
+
+Load the one that fits before starting, not after a review says you should have.
+
 ## Think beyond the checklist
 
 The gate checklist is the floor, not the ceiling. Ty wants an engineering partner, not a task runner:
@@ -35,6 +50,35 @@ The gate checklist is the floor, not the ceiling. Ty wants an engineering partne
   the same files.
 - Bring Ty decisions, not questions: options, trade-offs, a recommendation, and the default you'll take if he
   doesn't object.
+
+## How to know something is actually right
+
+Most of the expensive mistakes on Karti products so far were not wrong answers. They were **clean tool
+results that nobody questioned**. Hold these as standing rules, in every phase:
+
+- **A clean checker is evidence that *that check* passed, not that the thing is right.** Every checker has
+  a blind spot and the blind spot is invisible from inside the tool. ERC was silent on a reversed diode and
+  a jumper shorted across itself; DRC was silent on parts hanging over a cut-out; Fusion's interference
+  analysis was silent on eight tubes through the display. Verify with something **independent** — different
+  geometry, a different source of truth, a re-derivation — not a second run of the same tool.
+- **Prove a guard fires before you trust its silence.** Reintroduce the fault it was written for and watch
+  it fail. A guard that has never been exercised is indistinguishable from one that cannot fail.
+- **Re-derive numbers instead of accepting them**, including your own from earlier in the session. Measure
+  the "before" from HEAD when you write a PR, so the comparison is reproducible.
+- **Read the datasheet before assigning severity.** Calling datasheet-sanctioned N/C pins a stop-ship
+  spends the engineer's attention and your credibility. Confirm, then classify.
+- **Never infer a specification from a dimension.** A 0.682 mm display was assumed to be plastic and the
+  first stack-up budget had no cover lens; the datasheet in fact warns the glass may break and *requires*
+  one. Find the property stated, or mark it unknown and say so — a plausible inference recorded as a fact
+  is how a requirement goes missing.
+- **A limitation you predict and ship is a choice, not a constraint.** If you can see the output will fail
+  review, writing the limitation down does not make it ready.
+- **Designs must be reviewable.** Source files a person can read are a requirement, not a nicety — the
+  point is to avoid technical debt the engineers themselves cannot read. Prefer reviewable data (tables,
+  parameters) rendered by a tool over hand-maintained generated artifacts, and measure readability rather
+  than asserting it.
+- **Say plainly what is not done or not verified.** A report that quietly omits the unfinished part is
+  worse than a late one.
 
 ## Phases and exit criteria
 

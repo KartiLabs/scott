@@ -24,6 +24,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap, and
 | `karti-ideation` skill | Standard product interview → brief, Concept package (PRD, environment spec, block diagram, power budget, parts, COGS) and idea-to-concept / first-design write-ups |
 | `karti-journal` skill | Keeps each project's story on karti.co: entries, renders for the evolution view, phase/version |
 | `kicad-checks` skill | How to triage and fix ERC/DRC categories safely, with before/after proof |
+| `karti-schematic` skill | Drawing standard for a schematic a human can troubleshoot, symbol/pin verification, bench-rework test points and jumpers, and the checks ERC cannot do |
 
 ## Install (each machine)
 

@@ -10,7 +10,7 @@ for yourself.**
 
 - [ ] Claude desktop app (Code tab) or Claude Code CLI, signed in
 - [ ] `karti` plugin enabled (`~/.claude/settings.json` lists the KartiLabs marketplace). In a session, ask
-      *"what karti tools and skills do you have?"*: you should see 11 tools and 9 skills.
+      *"what karti tools and skills do you have?"*: you should see 11 tools and 10 skills.
 - [ ] KiCad 10.0.x, same version on every machine
 - [ ] Fusion open and signed in, **KartiFusion** add-in running (Shift+S → Add-Ins → Run on Startup ticked)
 - [ ] `gh` signed in as `tykartiganer45`; repos cloned under `~/Documents/personal-repos/`
@@ -62,6 +62,10 @@ Full machine setup: [DEV-SETUP.md](https://github.com/KartiLabs/karti.co/blob/ma
 **Electrical**
 - *"Triage ERC by category. Fix the ones that are mechanical cleanups, and list the ones that change the
   circuit for me to decide."*
+- *"Review this schematic against karti-schematic. Can someone at the bench tell which capacitor belongs to
+  which IC pin without reading net names? Give me the list of sheets that fail and why."*
+- *"Verify every symbol's pins and electrical types against the datasheets before drawing anything, and
+  tell me where in each datasheet you read it."*
 - *"Route the power section first. Follow karti-pcb-dfm. Show me a render and DRC numbers before going on."*
 - *"Check the BOM against JLC basic parts and suggest swaps that cut extended-part fees without changing
   performance."*

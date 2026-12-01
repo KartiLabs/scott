@@ -62,6 +62,22 @@ direction · self-locating features · poka-yoke (parts can't go in wrong) · ca
 **PCB fit:** board outline, mounting holes, connector cutouts, keep-outs and component heights checked
 against the KiCad board (export the board STEP with `kicad-cli pcb export step`) on every change.
 
+## Checking fit: do not trust interference analysis alone
+
+On Sage, eight 9.5 mm magnet-boss tubes ran from the back plate straight **through** the e-paper panel and
+the PCB — a two-sided extrude that started at the sketch plane instead of the parting line.
+**Fusion's interference analysis reported zero overlaps the whole time**, across repeated runs. The defect
+was also visible as rings in two rounds of renders and was twice written off as a transparency artefact.
+
+- **Check bounding-box separation per body**, as an independent test: nothing in the back-plate group may
+  reach forward of the parting line, nothing in the front group behind it. Assert it in a script and run it
+  on every change, rather than reading an interference dialog.
+- **Verify a two-sided extrude's start plane**, not just its distance.
+- **When a render looks wrong, check the geometry before deciding it is a rendering artefact.** Two
+  dismissals cost a day here.
+- A tool returning "no interference" is evidence that *that check* passed, not that the assembly is right.
+  Every checker has a blind spot and the blind spot is invisible from inside the tool.
+
 ## Website
 
 Commit the assembly STEP to `mechanical/export/`. The karti.co exploded-view pipeline (CI converts the STEP
