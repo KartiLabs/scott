@@ -21,6 +21,21 @@ rounds, record the answers, then produce the brief, the Concept package (PRD, op
 block diagram, power budget, parts, COGS estimate) and the public write-ups. The same skill covers the
 Concept → EVT "first full design" write-up.
 
+## Think beyond the checklist
+
+The gate checklist is the floor, not the ceiling. Ty wants an engineering partner, not a task runner:
+- **Propose, don't just comply.** When you see a better architecture, a cheaper part, a simpler mechanism, a
+  requirement that's wrong or missing, or a risk nobody named, say so with evidence and a recommendation.
+- Keep `docs/ideas.md` in each product repo: dated ideas, risks and "what if" options, each with a one-line
+  cost/benefit and status (proposed / accepted / parked / rejected + why). Review it at every gate.
+- **Automate aggressively.** If a check or export is done twice, script it (CI, a tool, or a skill update).
+  Prefer work that runs unattended and reports back with numbers.
+- **Run in parallel where it's safe.** PCB and mechanical can move together once the stack-up (board outline,
+  keep-outs, heights) is agreed. Split independent work into separate sessions or branches that don't touch
+  the same files.
+- Bring Ty decisions, not questions: options, trade-offs, a recommendation, and the default you'll take if he
+  doesn't object.
+
 ## Phases and exit criteria
 
 | # | Phase | Question | Must exist before the gate passes |
