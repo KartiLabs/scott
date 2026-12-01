@@ -15,10 +15,13 @@ Correct and unreadable is not correct enough.
 
 These are rules, not preferences. A sheet that breaks one needs a stated reason.
 
-1. **A discrete is drawn beside the resource it serves, and wired straight to that pin.**
-   A decoupling capacitor sits at its IC's power pin. A pull-up sits at the pin it pulls. A feedback
-   divider sits at the regulator. Someone tracing a fault must see which part belongs to which device
-   **without reading net names**.
+1. **A discrete is drawn inside the block of the resource it serves.** A pull-up sits at the pin it
+   pulls; a feedback divider sits at its regulator; a snubber sits at its switch. Someone tracing a
+   fault must see which part belongs to which device **without reading net names**.
+   *Beside the block, not jammed against the pin.* On a large IC the bulk decoupling goes in its own
+   block as a capacitor comb (see **Sheet composition**) — crowding thirty capacitors around a 48-pin
+   symbol is how a sheet becomes unreadable, and an auto-placer told to put every part against its own
+   pin will do exactly that.
 
 2. **A net label is for when a wire does not make sense.** A long run across the sheet, several pins
    arriving at the same place, a cross-sheet signal, a feedback path that would otherwise cross the
@@ -29,7 +32,8 @@ These are rules, not preferences. A sheet that breaks one needs a stated reason.
 
 4. **Signal flows left to right.** Inputs left, outputs right. Right-to-left is reserved for real feedback.
 
-5. **Group by function, with whitespace between blocks.** Each block should be readable on its own.
+5. **The sheet is a grid of titled functional blocks**, each readable on its own, with whitespace
+   between them. Blocks are the unit of composition — see **Sheet composition** below.
 
 6. **Nothing overlaps.** No component over a wire, no wire through a symbol, no label over a label.
    Orthogonal segments only. Overlap is not only ugly — two pins at one coordinate are one node to KiCad,
@@ -39,8 +43,69 @@ These are rules, not preferences. A sheet that breaks one needs a stated reason.
 
 ### The acceptance test
 
-Hand a sheet to someone who has not seen the board and ask: **which capacitor belongs to which IC pin?**
-If they have to read net names to answer, the sheet has failed. Apply it before opening a PR.
+Two questions, both asked of someone who has not seen the board, before opening a PR:
+
+1. **Which capacitor belongs to which IC?** If they have to read net names to answer, the sheet fails.
+2. **Point at the blocks and name what each one does.** If the sheet has no visible blocks to point at,
+   it fails — however clean its wiring is.
+
+Then look at the sheet from across the room. Composition is visible at that distance and crowding is the
+only thing you will see. *Cleanliness is next to godliness*: a sheet is a document people work from under
+pressure, and a crowded one costs bench time every time it is opened.
+
+## Sheet composition: the house style
+
+A Karti schematic is **a grid of titled functional blocks that fills its frame**. This is the house
+drawing style; match it. Composition is the difference between a sheet that is correct and a sheet
+someone can work from, and it is almost entirely what a reviewer reacts to.
+
+**Blocks**
+- Every functional block carries a **title in a bordered bar** above it: `RECTIFIER`, `5V BUCK REG.`,
+  `BATTERY PMIC`, `USB-C`, `LEVEL SHIFTING`. A block with no name is a block with no reason to exist.
+- Blocks **tile the whole sheet** in a loose grid, roughly three columns, with even whitespace between
+  them. A sheet whose content sits in a band at the top with half the page empty is not composed; it is
+  packed. Pick the sheet size that the content fills — do not spread one block over A2.
+- **Split by block count, not by part count.** Six to ten blocks is a sheet. Two blocks and a lot of
+  empty paper is half a sheet, and it should be merged with its neighbour — particularly when the two
+  are one chain, e.g. a PMIC and the connector its rails feed.
+
+**Inside a block**
+- A **large IC is drawn with short pin stubs and net labels only.** No discretes crowded against its
+  pins. Pin numbers outside the body at the pin end, pin names inside.
+- **Bulk decoupling for a large IC goes in its own block as a comb**: one horizontal row of capacitors,
+  a common rail wire across the top, a common ground wire across the bottom, values stacked under each
+  designator. Ten capacitors drawn this way are read at a glance; ten scattered around an IC are not.
+- **Repeated identical circuits are tiled on a regular pitch** (level shifters, FET buffers, filters),
+  same orientation, aligned rows and columns. Regularity is what makes repetition readable.
+- Component text is stacked beside the part: **designator, value, rating** — `C21 / 100V / 100nF`.
+
+**Across the sheet**
+- Nets entering or leaving a block use **directional port pennants** on the block edge, not bare labels
+  floating in space.
+- Ground symbols are **repeated wherever ground is needed**, pointing down. Never a ground bus.
+- A sheet carries a **`SHEET CONNECTIONS` block** listing every cross-sheet net with where it goes
+  (`System[5C], MCU[3D]`), so a reader can follow a signal off the page without searching.
+- **Design intent is written on the drawing** in a note box: `1 A output, passives optimised for 34 V
+  input`, `I2C address 6BH`, `Vout = 3.328 V, RFBT = RFBB x (Vout - 0.8 / 0.8)`. The reason a value was
+  chosen belongs next to the value.
+- Title block bottom-right: sheet name, number, revision, date, `Sheet N of M`.
+
+**What this means for a generator**
+
+A generator cannot discover this composition, and it should not try. Searching for free space around
+each pin produces a correct, crowded sheet and then a bank of parts labelled "did not fit" — which is a
+placer announcing on the drawing that it failed.
+
+- **Make the composition explicit data**, reviewed like the netlist: each sheet declares its blocks,
+  each block its title, its members and which idiom draws it (`ic_with_labels`, `cap_comb`, `tiled`,
+  `network`, `connector`). The generator renders that composition; it does not invent one.
+- **Render idioms, do not search.** A capacitor comb is drawn by formula. Regular geometry is what
+  reads as drawn by a person, and it is also what makes the output stable between runs.
+- **A part with no block is a hard error**, not a leftover bank. If the generator cannot place it, the
+  composition is wrong and a human must fix the composition.
+- **Do not optimise "parts adjacent to their pin".** That metric is satisfied perfectly by the sheet
+  nobody can read. Measure overlaps, measure that every part is in a declared block, and then look at
+  the drawing.
 
 ## Before drawing: verify every symbol against the datasheet
 
@@ -161,6 +226,10 @@ It comes with obligations:
 ## Reviewing a schematic (checklist)
 
 - [ ] Acceptance test above, on each sheet
+- [ ] Every block titled; blocks fill the frame with even whitespace; sheet size suits the content
+- [ ] No large IC with discretes crowded against its pins; bulk decoupling drawn as a comb
+- [ ] No "did not fit" bank anywhere on the drawing
+- [ ] Cross-sheet nets listed in a `SHEET CONNECTIONS` block; design intent noted on the drawing
 - [ ] Every symbol's pins and electrical types verified against the datasheet, with the source noted
 - [ ] References annotatable (`TP1`, not `TP_VBUS`); meaning in the Value field
 - [ ] Every rail has a test point; every rail has a series jumper that is genuinely in series
