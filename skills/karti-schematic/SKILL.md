@@ -316,8 +316,13 @@ It comes with obligations:
   attaches to, and sizing the box from the reservation rather than the font reported 260
   wire-through-text collisions that did not exist — which would have buried the four that did. "Looks better" is not a review,
   and neither is a number that improves while the drawing gets worse.
-- **Generated files must be byte-reproducible.** Use deterministic ids - derive them from the
-  project, the sheet and a counter - not `uuid4()`. With random ids every regeneration rewrites the
+- **Generated files must be byte-reproducible, and that includes the CLOCK.** A title block
+  carrying today's date makes the output differ from one day to the next, so "do these files
+  still match their source?" fails on nothing but the calendar — it passes on the laptop and
+  fails in CI a few hours later in a different timezone. A drawing's date is a **revision** date
+  somebody sets; with none set, leave the field out rather than invent one. Test it rather than
+  trusting it: regenerate a second time with `TZ` fourteen hours ahead and compare.
+  Use deterministic ids - derive them from the project, the sheet and a counter - not `uuid4()`. With random ids every regeneration rewrites the
   whole file, so every diff is noise and nobody can see what a change did to the drawing; worse, the
   root and sheet UUIDs move, and those are exactly what the BOARD's footprint instance paths point
   at. Reproducibility is also what lets CI assert that the committed sheets still match the tables.

@@ -39,13 +39,33 @@ def main():
                 for f in sorted(os.listdir(hw)) if f.endswith('.kicad_sch')}
 
     before = sheet_hashes()
-    subprocess.run([sys.executable, '-I', 'tools/gen_schematic.py'],
-                   cwd=ROOT, capture_output=True, text=True)
+    gen = subprocess.run([sys.executable, '-I', 'tools/gen_schematic.py'],
+                         cwd=ROOT, capture_output=True, text=True)
+    if gen.returncode != 0:
+        # Without this the gate is blind in the worst way: a generator that CRASHES leaves
+        # the sheets untouched, which looks exactly like "no drift". That is how a
+        # hard-coded macOS library path passed this check on the laptop and in CI.
+        fails.append('tools/gen_schematic.py failed to run:\n'
+                     + (gen.stderr or gen.stdout).strip()[-800:])
     changed = [f for f, h in sheet_hashes().items() if before.get(f) != h]
     if changed:
         fails.append('these sheets do not match the design tables - regenerating changed '
                      'them, so they were hand-edited or the tables moved without a rebuild: '
                      + ', '.join(changed))
+
+    # 1b. And prove the output does not depend on WHEN it was generated. A title-block date
+    #     taken from the clock made every regeneration a diff, and the drift check above
+    #     only noticed once the day rolled over - it passed on the laptop and failed in CI
+    #     four hours later. Generate again in a timezone a day ahead and compare.
+    mid = sheet_hashes()
+    env = dict(os.environ, TZ='Pacific/Kiritimati')       # UTC+14
+    subprocess.run([sys.executable, '-I', 'tools/gen_schematic.py'],
+                   cwd=ROOT, capture_output=True, text=True, env=env)
+    moved = [f for f, h in sheet_hashes().items() if mid.get(f) != h]
+    if moved:
+        fails.append('the generated sheets change with the CLOCK, so they can never match '
+                     'what is committed: ' + ', '.join(moved)
+                     + '. A drawing date is a revision date, not the time of the run.')
 
     # 2. ERC, with merged nets treated as errors rather than warnings.
     erc = json.load(open(os.path.join(ROOT, erc_path)))
