@@ -265,6 +265,17 @@ It comes with obligations:
   **overlapping symbol pairs**, **block boxes overlapping another block's box**, **content running off
   the sheet**, and **the longest wire from a part to the pin it serves**. "Looks better" is not a review,
   and neither is a number that improves while the drawing gets worse.
+- **Generated files must be byte-reproducible.** Use deterministic ids - derive them from the
+  project, the sheet and a counter - not `uuid4()`. With random ids every regeneration rewrites the
+  whole file, so every diff is noise and nobody can see what a change did to the drawing; worse, the
+  root and sheet UUIDs move, and those are exactly what the BOARD's footprint instance paths point
+  at. Reproducibility is also what lets CI assert that the committed sheets still match the tables.
+- **Turn each lesson into a gate, not a paragraph.** A rule in a skill is advice that the next
+  session may or may not apply; a check that fails the build is enforcement. `templates/hardware/
+  check_gates.py` is the one this project arrived at - sheets matching their tables, ERC errors
+  *plus* `multiple_net_names`, the netlist pin-for-pin against the tables, each table's own
+  consistency, content on the paper, no overlapping block boxes, no stacked pins on different nets.
+  Copy it into `tools/` on a new product and wire it into CI on day one.
 - **Never load design tables from cached bytecode.** Python reuses a `.pyc` when the source's mtime and
   size match; an edit that keeps the size and lands in the same second satisfies both, so a checker can
   silently verify the previous revision — and the stale result looks clean. Compile the source text.
