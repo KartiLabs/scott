@@ -35,9 +35,14 @@ These are rules, not preferences. A sheet that breaks one needs a stated reason.
 5. **The sheet is a grid of titled functional blocks**, each readable on its own, with whitespace
    between them. Blocks are the unit of composition — see **Sheet composition** below.
 
-6. **Nothing overlaps.** No component over a wire, no wire through a symbol, no label over a label.
-   Orthogonal segments only. Overlap is not only ugly — two pins at one coordinate are one node to KiCad,
-   so a sloppy sheet silently merges nets.
+6. **Nothing overlaps, and no wire is ever drawn at an angle.** No component over a wire, no wire
+   through a symbol, no text over text, no wire through text. Orthogonal segments only — rotate a
+   component if that is what it takes; a sloped wire cannot be followed where it crosses others and
+   it means nothing on a board. Overlap is not only ugly: two pins at one coordinate are one node to
+   KiCad, so a sloppy sheet silently merges nets.
+   **A reviewer must be able to read a designator and a value beside every part.** That is the bar a
+   sheet is handed over at, so measure it: diagonal wires, text-on-text and wire-through-text, each
+   to zero. A generator should refuse to emit a diagonal at all rather than rely on its callers.
 
 7. **Net names describe function** (`SPI_MOSI`, `EPD_XSTL`), never the pins they happen to land on.
 
@@ -162,6 +167,21 @@ placer announcing on the drawing that it failed.
 - **Obstacle tests only know what you told them.** A test that consults symbols and wires does not know
   about block borders, which are usually computed afterwards - so a gap *inside* a block looks free.
   Compute the borders before you place anything into the gaps between them.
+- **Never print the same fact twice in the same place.** A test point's Value is the net it probes
+  and the label beside it says the same thing at the same coordinate — 35 of them printed on top of
+  each other. Keep the label, which is what attaches it to the net, and hide the duplicate; it still
+  reaches the BOM and the silkscreen, which is where it was wanted.
+- **A panel or note must RESERVE its rectangle.** Text and rectangles reserve nothing by themselves,
+  so two notes on one block were drawn superimposed and illegible. Growing the owner block's bounds
+  is no protection either, because a slot search skips its own block by design.
+- **A note gets its own titled box, not a seat inside its owner's.** Folding it in makes that box the
+  union of the two: one PMIC's border grew until the panel connector and the I/O expander were inside
+  it, which tells a reader those circuits are part of the PMIC.
+- **Derive a border's rectangle in exactly one place.** It is wider than its content whenever the
+  title is longer — and every validator that re-derived that geometry forgot the title and placed its
+  panel through a neighbour's border. One function, used by the border code and by everything that
+  has to avoid one. The same goes for a strip's cell geometry: share it between the placer and the
+  validator or they drift.
 - **Text occupies space, and you have to estimate it the way the renderer draws it.** KiCad's schematic
   font runs about 1.5 mm per character at size 1.6; a 1.15 estimate put a table's second column on top
   of its first. Every pitch must also be a grid multiple - 4.4 mm snapped to alternating 2.54 and 5.08
@@ -281,7 +301,11 @@ It comes with obligations:
 - **Measure readability, don't eyeball it** — but measure the right things. These four are worth driving
   to zero, and none of them is "parts not adjacent to their pin":
   **overlapping symbol pairs**, **block boxes overlapping another block's box**, **content running off
-  the sheet**, and **the longest wire from a part to the pin it serves**. "Looks better" is not a review,
+  the sheet**, **the longest wire from a part to the pin it serves**, **diagonal wires**,
+  **text-on-text** and **wire-through-text**.
+  Model the renderer honestly when you measure text: KiCad draws a label's glyphs *off* the wire it
+  attaches to, and sizing the box from the reservation rather than the font reported 260
+  wire-through-text collisions that did not exist — which would have buried the four that did. "Looks better" is not a review,
   and neither is a number that improves while the drawing gets worse.
 - **Generated files must be byte-reproducible.** Use deterministic ids - derive them from the
   project, the sheet and a counter - not `uuid4()`. With random ids every regeneration rewrites the
