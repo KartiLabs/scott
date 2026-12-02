@@ -94,6 +94,36 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 - **Measure HEAD yourself for the "before" number.** Quoting a number from earlier in the conversation is
   how a PR ends up with a before/after that nobody can reproduce.
 
+## Accepting a violation turns it into a permanent hiding place
+
+The moment a known error is *accepted* rather than *pending*, it stops being something everyone
+remembers and becomes background. Eight permanent errors are eight places for a ninth to hide. So
+acceptance has to come with enforcement, in the same change:
+
+- **Before accepting anything, check what is actually gating that report.** On Sage nothing was:
+  CI ran `kicad-cli pcb drc`, printed a table into the job summary and carried on, and the gate
+  script only ever took the ERC JSON and the netlist. DRC had never failed a build. That was
+  invisible for as long as the errors were temporary and few.
+- **Write the acceptance as data the build reads, not as prose in a document.** A paragraph in a
+  DFM doc cannot fail a pull request.
+- **Match errors on type, part AND count.** A fifth violation of an accepted kind on an accepted
+  part is still a new violation, and matching on type alone would swallow it.
+- **Match warnings on type, not count.** Counts that track the part count or the via count drift
+  on every commit, so exact numbers cry wolf and get switched off. The *set of kinds* is the thing
+  worth freezing.
+- **Fail on a STALE acceptance** — an entry that no longer matches anything. The board moved and
+  the reason written there now describes something that is not on it. This is the same decay that
+  turns a hand-maintained exception list into fiction, and it is silent in the direction that
+  looks like success.
+- **Give every entry a date, a person and a revisit point.** "Accepted for EVT, revisit at DVT" is
+  checkable; "known issue" is not.
+- **Say what the number does not cover.** A DRC count on a board with no poured copper is a floor,
+  not a result: clearance violations cannot appear where there is no copper. Print that next to
+  the count so nobody inherits the number as a clean bill of health.
+
+And prove the guard fires before trusting it, on every path it claims to cover — a new kind, one
+too many of an accepted kind, and an acceptance that has gone stale.
+
 ## Editing KiCad 10 files safely
 
 - Files are s-expressions. Keep parentheses balanced; preserve UUIDs; never renumber references by hand.
