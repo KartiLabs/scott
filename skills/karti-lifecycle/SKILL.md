@@ -110,12 +110,25 @@ docs/requirements/  docs/architecture/  docs/dfm/  docs/test/  docs/builds/  doc
 3. **Gates belong to Ty.** You prepare the gate doc with evidence (links to commits, CI runs, reports) and
    tick only criteria that are objectively met. Ty marks the gate passed and changes `phase` in `karti.yml`.
 4. **Ordering is Ty's.** Never place orders, request quotes in Ty's name, or contact suppliers.
-5. **Public vs private.** Product repos are public. Never add supplier names tied to prices, quotes, price
+5. **Branding belongs to the product, never to the agent.** Drawings - the schematic title
+   block, the board, mechanical sheets - carry the company's name and logo, and **which** company
+   depends on whose repository it is. So:
+   - The agent carries the *mechanism* (a generated drawing sheet, title-block fields read from
+     `karti.yml`, a documented place for the asset) and **no logo of its own**.
+   - The product repo carries the *asset*: `brand:` in `karti.yml` (company, rev, licence, logo
+     path) and the image under `hardware/brand/`.
+   - **If no logo is configured, ask once whether there is one** and carry on with the name as
+     text until you get it. Never invent a mark, never reuse one from another repo, and say in
+     the output which of the two the drawing got so nobody assumes a logo is there.
+   - Anyone forking an open-hardware product should be able to rebrand it by replacing one image
+     and one block of `karti.yml`. Keep it that way: don't scatter the company name through the
+     sources.
+6. **Public vs private.** Product repos are public. Never add supplier names tied to prices, quotes, price
    links, distributor part numbers, customer names or costs. Those go to Karti Ops (private). Manufacturer
    names and MPNs are fine.
-6. **Explain, don't hide.** If a check item is intentionally left (e.g. an off-grid warning from an import),
+7. **Explain, don't hide.** If a check item is intentionally left (e.g. an off-grid warning from an import),
    record why in the gate doc instead of suppressing it silently.
-7. **KiCad files are text.** Prefer precise, minimal edits; keep the diff reviewable. Close any KiCad GUI
+8. **KiCad files are text.** Prefer precise, minimal edits; keep the diff reviewable. Close any KiCad GUI
    session on the same project before editing files (check with `pgrep -fl kicad`), and ask Ty if one is open.
 
 ## Updating the gate doc

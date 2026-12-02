@@ -108,7 +108,13 @@ someone can work from, and it is almost entirely what a reviewer reacts to.
   borders through each other. Where nothing fits beside the block, collect the note into one
   `DESIGN NOTES` panel rather than dropping it; a note a reader has to cross-reference still beats a
   note that exists only in the source. If even that will not fit, say which note by name.
-- Title block bottom-right: sheet name, number, revision, date, `Sheet N of M`.
+- Title block bottom-right: company, project, sheet name, file, revision, date, licence,
+  `Sheet N of M` — and the company's logo if the product has one (see rule 5 in
+  `karti-lifecycle`: the asset belongs to the repo, never to the agent; ask once if there
+  isn't one, and say in the output whether the drawing got a logo or the name as text).
+  Generate the frame as a `.kicad_wks` and point **both** the schematic and the board at it, so
+  there is one file to change. Reserve its rectangle in any generator: a title block larger than
+  KiCad's default is invisible to a placer, which will lay blocks straight over it.
 
 **What this means for a generator**
 
