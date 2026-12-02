@@ -246,6 +246,40 @@ only symptom is a warning that is easy to ignore while it quietly undermines eve
 - **Number test points explicitly in the source**, not by auto-assignment. Inserting one test point must
   not silently renumber every test point after it on a board that is already fabricated.
 
+## Spending the last GPIOs
+
+A pin listed as spare is not automatically free, and the last ones never are — the pins still
+unused at the end of a pin map are usually the awkward ones, which is *why* they are still unused.
+
+- **Read the strapping table before you spend a strapping pin**, and read the whole row. On Sage,
+  GPIO46 was described in our own notes as "ROM message printing". It also straps **chip boot
+  mode**: ESP32-S3 datasheet Table 3-3 requires GPIO46 **low** for joint download boot. The
+  pull-up the first design called for would have held it high and stopped the BOOT button reaching
+  download mode — i.e. it would have broken flashing, on a board whose whole purpose at EVT is to
+  be flashed repeatedly.
+- **Which signal goes on which pin is part of the design, not an allocation detail.** Two status
+  lines and two free pins is not one decision, it is two, and swapping them changed whether the
+  board could be programmed.
+- **A pin with no internal pull is a different kind of pin.** ESP32-S3's GPIO3 has none and the
+  datasheet says its strap value "must be controlled by the external circuit that cannot be in a
+  high impedance state". That is the pin that *wants* the resistor. Putting it on the other pin
+  solved nothing and broke something.
+- **An internal pull-up is a legitimate design element — and it is a firmware requirement.** Using
+  one to read an open-drain status line saves a part and avoids a strap, but nothing in the
+  hardware enforces it. Write it where firmware will read it, not only in a commit message.
+- **An open-drain or open-collector output with no pull-up is not a signal.** It can only ever pull
+  low. A test point on such a net reads nothing. Check what pulls the other way — on Sage a charger
+  PG line ran to a single test point with no pull-up for two revisions.
+
+## When you attach a condition to a recommendation, discharge it
+
+"Do A, with X checked first" is two pieces of work, and the second one is the one that gets
+dropped — including after the user has said yes to A. On Sage the check turned a two-resistor
+change into a one-resistor change and moved which signal went on which pin. **A yes to a
+conditional recommendation is a yes to the condition too.** If the check changes the answer, say
+so plainly and implement what the evidence supports, rather than the thing that was approved.
+
+
 ## Design for the bench
 
 At EVT the goal is not elegance, it is **the ability to fix things without a respin**. Budget generously
