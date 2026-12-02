@@ -288,6 +288,15 @@ It comes with obligations:
   whole file, so every diff is noise and nobody can see what a change did to the drawing; worse, the
   root and sheet UUIDs move, and those are exactly what the BOARD's footprint instance paths point
   at. Reproducibility is also what lets CI assert that the committed sheets still match the tables.
+- **A gate must fail when its own tools fail.** Running the generator with the output captured and
+  the return code ignored makes the drift check blind in the worst way: a generator that *crashes*
+  leaves the files untouched, which is indistinguishable from "nothing drifted". Check the exit code
+  and print what the tool said. This is the same defect as every other one on this list - a clean
+  result from a check that never ran.
+- **Never hard-code a toolchain path.** KiCad's stock libraries live somewhere different on Linux,
+  macOS and Windows, and CI is not your laptop. Search the environment variables and the known
+  locations in turn, and raise naming every path tried. A hard-coded macOS path let every stock
+  symbol fail to resolve in the CI container, so the gate reported 111 problems that did not exist.
 - **Turn each lesson into a gate, not a paragraph.** A rule in a skill is advice that the next
   session may or may not apply; a check that fails the build is enforcement. `templates/hardware/
   check_gates.py` is the one this project arrived at - sheets matching their tables, ERC errors
