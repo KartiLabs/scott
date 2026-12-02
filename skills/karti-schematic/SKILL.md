@@ -94,7 +94,15 @@ someone can work from, and it is almost entirely what a reviewer reacts to.
   (`System[5C], MCU[3D]`), so a reader can follow a signal off the page without searching.
 - **Design intent is written on the drawing** in a note box: `1 A output, passives optimised for 34 V
   input`, `I2C address 6BH`, `Vout = 3.328 V, RFBT = RFBB x (Vout - 0.8 / 0.8)`. The reason a value was
-  chosen belongs next to the value.
+  chosen belongs next to the value. Keep each one short and sourced, and put the layout traps there
+  above all - `the thermal pad is PBKG, connect to VN, do NOT connect to ground` is worth more on the
+  sheet than in any document. Design tables usually already carry this reasoning in comments; it is
+  worth nothing there to someone reading the PDF at the bench.
+  Generating them: a note joins the box of the block it explains, so the test for a slot is whether
+  the **grown** box is still clear of the other blocks - testing the note's own patch alone puts two
+  borders through each other. Where nothing fits beside the block, collect the note into one
+  `DESIGN NOTES` panel rather than dropping it; a note a reader has to cross-reference still beats a
+  note that exists only in the source. If even that will not fit, say which note by name.
 - Title block bottom-right: sheet name, number, revision, date, `Sheet N of M`.
 
 **What this means for a generator**
