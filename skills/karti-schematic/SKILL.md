@@ -125,6 +125,29 @@ placer announcing on the drawing that it failed.
   reads as drawn by a person, and it is also what makes the output stable between runs.
 - **A part with no block is a hard error**, not a leftover bank. If the generator cannot place it, the
   composition is wrong and a human must fix the composition.
+- **Short wire, or a label. Never a long wire.** Cap how far a part may sit from the pin it serves
+  (~35 mm worked on an A2 sheet). Past that the wire crosses several others and cannot be followed by
+  eye, which is the whole point of drawing the part beside its pin; the part belongs in its block's
+  labelled group instead, where the reader follows a net *name*. On one sheet this took the worst run
+  from 114 mm to 23 mm.
+- **A block's footprint needs two passes.** It must include its decoupling comb *and* whatever fell back
+  to its labelled group - and whether a part fits beside its pin is only settled by trying. Run the
+  placement once to learn the fallbacks, then pack with the real footprints. One pass cannot know this,
+  and a block that under-reserves gets the next block packed on top of it.
+- **A free-space test must use the part's REAL extent**, including where its pin terminators, power
+  symbols and labels will go, and it must *reserve* that extent afterwards. A fixed-size test on a fixed
+  pitch works until a part is wider than the pitch: a 12 mm switch with horizontal pins put its
+  terminator on its neighbour's, and a ground symbol and a `n_BOOT` label landed on the same point.
+- **Anything laid on a strict grid with no per-item test needs its whole rectangle checked first.** A
+  test-point table placed beside the last block dropped a probe onto a switch's node. Either test every
+  item as you place it, or test the block of them before you place any.
+- **Obstacle tests only know what you told them.** A test that consults symbols and wires does not know
+  about block borders, which are usually computed afterwards - so a gap *inside* a block looks free.
+  Compute the borders before you place anything into the gaps between them.
+- **Text occupies space, and you have to estimate it the way the renderer draws it.** KiCad's schematic
+  font runs about 1.5 mm per character at size 1.6; a 1.15 estimate put a table's second column on top
+  of its first. Every pitch must also be a grid multiple - 4.4 mm snapped to alternating 2.54 and 5.08
+  steps and the rows came out in uneven pairs.
 - **Do not optimise "parts adjacent to their pin".** That metric is satisfied perfectly by the sheet
   nobody can read. Measure overlaps, measure that every part is in a declared block, and then look at
   the drawing.
@@ -234,11 +257,14 @@ diffable and stops hand edits drifting from intent.
 It comes with obligations:
 
 - **The generator must satisfy the drawing standard above, not just connectivity.** A generator that
-  attaches every pin to a label produces a correct, unreadable sheet. If it cannot place discretes against
-  their owner pin and draw orthogonal wires, either teach it to or draw the sheet by hand and use the
-  generator only to bootstrap symbols and connectivity.
-- **Measure readability, don't eyeball it.** Count the discretes the placer failed to put beside the
-  resource they serve and drive that number down. "Looks better" is not a review.
+  attaches every pin to a label produces a correct, unreadable sheet. If it cannot compose titled blocks
+  and draw orthogonal wires, either teach it to or draw the sheet by hand and use the generator only to
+  bootstrap symbols and connectivity.
+- **Measure readability, don't eyeball it** — but measure the right things. These four are worth driving
+  to zero, and none of them is "parts not adjacent to their pin":
+  **overlapping symbol pairs**, **block boxes overlapping another block's box**, **content running off
+  the sheet**, and **the longest wire from a part to the pin it serves**. "Looks better" is not a review,
+  and neither is a number that improves while the drawing gets worse.
 - **Never load design tables from cached bytecode.** Python reuses a `.pyc` when the source's mtime and
   size match; an edit that keeps the size and lands in the same second satisfies both, so a checker can
   silently verify the previous revision — and the stale result looks clean. Compile the source text.

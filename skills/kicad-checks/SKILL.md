@@ -45,6 +45,7 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 | `lib_symbol_issues` | Symbols are embedded and disagree with the library they came from | Not inherently permanent. Regenerating the library and the sheets from one source cleared 234 of these in a single pass. Document only what you cannot regenerate |
 | `pin_to_pin` (Output ↔ Power output) | A `PWR_FLAG` was added to a rail that already has a driver, **or** a supply pin is typed `output` instead of `power_out` | Fix the pin type at the symbol; don't flag a rail that is genuinely driven. See the electrical-type table in `karti-schematic` |
 | annotation warning on netlist export | A reference KiCad can't parse as prefix + number — e.g. `TP_VBUS` — makes the **whole schematic** count as unannotated | Rename to `TP1`, `TP2`…, put the meaning in the Value field. Easy to ignore and it undermines every reference-based tool |
+| `multiple_net_names` | **Two nets have been merged into one.** KiCad reports this as a WARNING: "Both A and B are attached to the same items; A will be used in the netlist". It is a short. Every short this project has produced came through as a warning of this type or as `pin_to_pin` | Find the geometry that joined them - a wire endpoint on a foreign wire, a label and a power symbol at one coordinate, a part dropped on a rail. Never silence it |
 | `net_conflict` (parity) | Board nets differ from schematic | Board must be updated from the schematic (Tools → Update PCB from Schematic in the GUI). Ask Ty to run it, or do it only with an approved approach. Don't hand-edit nets in the board file |
 | `footprint_symbol_field_mismatch` | Fields differ between schematic and board | Resolved by Update PCB from Schematic |
 | `unconnected_items` | Unrouted connections | Layout work, not a check fix |
@@ -53,6 +54,12 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 
 ## Before you call it clean
 
+- **"0 errors" is not clean. Read the warnings.** KiCad grades a merged net as a *warning*
+  (`multiple_net_names`, and sometimes `pin_to_pin`), so a schematic with two nets shorted together
+  reports zero errors. Every short produced on this project - a 0R jumper across itself, a thermistor
+  divider collapsed, `n_TS` into `n_TS_PANEL`, `n_BOOT` into `GND`, `GND` into `ADC_BATT` - showed up
+  either as a warning or as nothing at all. Treat `multiple_net_names` as an error, and run the
+  independent netlist check (`karti-schematic`) on every change rather than trusting the summary count.
 - **Don't accept a warning class as permanent because an import produced it.** Off-grid endpoints,
   embedded-symbol issues and annotation warnings all reached zero on Sage once the sheets were generated
   from one source. "Document, don't suppress" applies to what you genuinely cannot fix, and shrinks as
