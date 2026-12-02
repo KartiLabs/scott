@@ -122,10 +122,20 @@ placer announcing on the drawing that it failed.
   if two pins at one coordinate carry **different** nets, stop and report it: that is a short the
   symbol is hiding, and nothing downstream will see it.
 - **A power symbol needs clearance, and the stub that reaches it needs to be safe.** GND draws
-  downward and every other rail draws upward, so a rail symbol one grid below a part draws back up
-  through it. Step out until the graphic has room - but bound the step by a wire-safety check,
-  because a longer stub is a longer wire and a wire ENDPOINT landing on a foreign wire is a T.
-  Lengthening these stubs without that check merged GND into an ADC net.
+  downward from its pin and every other rail draws upward, so whichever way the stub runs, one of
+  the two always draws back *toward* the part - the pennant prints over the part's own pin line.
+  Make the depth a rule, not a search: one grid step, two when the graphic would draw backwards.
+  Never drop the symbol straight onto the pin. Where a search is needed anyway, bound it by a
+  wire-safety check, because a longer stub is a longer wire and a wire ENDPOINT landing on a
+  foreign wire is a T; lengthening these stubs without that check merged GND into an ADC net.
+- **A power symbol's net name takes space too.** Drawn above-left of the pennant it runs back
+  through the part the symbol hangs from - `3V3_NAND` printed across its own pull-up. Put it beside
+  the pennant, reserve that text, and make the column pitch wide enough for it: at three grid steps
+  one column's rail name ran across the next column's part.
+- **Nothing that is only a formality should decide a sheet's height.** The PWR_FLAG strip is one row
+  of symbols that says nothing about the circuit; hung below everything drawn, it fell off the page
+  as soon as the blocks above it grew. Reference panels - cross-reference tables, flag strips, notes
+  - go in leftover space, and report by name when there is none.
 - **Measure a reserved row by what it draws, not by its pitch.** A row pitch includes the *next*
   row's lead-in. Using it to find where a block ends reserves space nothing occupies, and the next
   thing starts below the hole.
