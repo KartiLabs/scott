@@ -67,6 +67,17 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 - **A warning you leave must be explained in the gate doc**, with the reason, not just counted.
 - **Run the independent checks too** (`karti-schematic`): netlist against the baseline, netlist against the
   design tables pin-for-pin, symbol pins against the datasheet. ERC does not look at any of these.
+- **A generator that cannot do its job must say so.** The silkscreen placer on Sage moved a label off
+  copper where it could, and where it could not it printed the label on the pad and returned normally.
+  The only witness was a `silk_over_copper` warning in a report nobody reads line by line, and three
+  labels sat on pads for two revisions. Any fallback path — "could not place", "no route found", "using
+  the default" — must **name what it gave up on**, and ideally suggest the fix. Silence from a tool is
+  not the same as success, and the cost of printing a line is nothing against the cost of not knowing.
+- **Do not key an exception list on an identifier the tool can move.** A list of pads that needed hand
+  routing was keyed on reference designators; one regeneration moved the wedged pad from R7 to R4 and
+  the list silently stopped describing the board while still looking authoritative. Key on something
+  stable, or replace the list with a **budget** — "at most four pads may fail this, and the build stops
+  at five" — which stays true as the design moves.
 - **Measure HEAD yourself for the "before" number.** Quoting a number from earlier in the conversation is
   how a PR ends up with a before/after that nobody can reproduce.
 

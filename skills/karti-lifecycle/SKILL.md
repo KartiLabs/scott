@@ -71,6 +71,23 @@ results that nobody questioned**. Hold these as standing rules, in every phase:
   first stack-up budget had no cover lens; the datasheet in fact warns the glass may break and *requires*
   one. Find the property stated, or mark it unknown and say so — a plausible inference recorded as a fact
   is how a requirement goes missing.
+- **Design data that no file models must live in the design source, or it will live in prose and drift.**
+  A KiCad footprint does not carry which way a switch actuates, which end of a slider closes which
+  contact, or which face of a connector must reach daylight. On Sage that gap put three user controls
+  facing into the enclosure: a top-actuated button was fitted where a side-actuated one was needed, and
+  every geometric check passed, because an inward-facing button is in exactly the right place at exactly
+  the right height. **Actuation direction is design data, not geometry.** When you find a property the
+  design depends on and no file holds, the fix is not a sentence in a document — it is a field in the
+  design table and a check that reads it. A document says it once; a table says it every build.
+- **Close a cross-track item by naming the part the analysis used, and check that name against the
+  design.** Sage's mechanical track sized ribs, travel and shear margin against a TL3330 while the BOM
+  carried a TL3342 — four rows apart in the same table, for a day, with both tracks reporting *closed*.
+  Neither track was careless; nothing connected the two. A closing note that says "closed — analysed
+  against <MPN>, board carries <MPN>" is checkable. "Closed" is not.
+- **When you are told a conclusion is backwards, re-derive it from the source, not from the note.** Item 3
+  on Sage was closed with the two part numbers swapped, and item 4 then analysed the part the board did
+  not carry. The error survived because every later reader read the note instead of the drawing. The first
+  thing to do with a contradicted claim is to go back past every restatement of it.
 - **A limitation you predict and ship is a choice, not a constraint.** If you can see the output will fail
   review, writing the limitation down does not make it ready.
 - **Designs must be reviewable.** Source files a person can read are a requirement, not a nicety — the
@@ -79,6 +96,46 @@ results that nobody questioned**. Hold these as standing rules, in every phase:
   than asserting it.
 - **Say plainly what is not done or not verified.** A report that quietly omits the unfinished part is
   worse than a late one.
+
+## The collaboration loop
+
+Ty's standing instruction after the Sage control failures: *all of this can be prevented by improving
+the collaboration loop.* Three controls that could not be operated reached him as a picture to spot,
+and every one of them was decidable at placement time by asking a question nobody asked.
+
+**Ask the operability questions before placement, not at review.** For every part, one question:
+*does a person ever touch this?* The ones that get a yes — buttons, switches, connectors, card slots,
+indicators — are not ordinary parts. Each needs, written into the design source before it is placed:
+
+| | |
+|---|---|
+| Which boundary it serves | which board edge, or the front/back face |
+| Which way its face points | its actuation or mating axis, in **board** coordinates |
+| How far it must reach | past the board edge, **and** not past the enclosure's outer surface |
+| What must stay on the board | its pads, while its body overhangs |
+
+Pads on the board and body off the board are **different constraints**. Conflating them is what put a
+USB-C mouth 0.5 mm inside the outline and called it correct. Sage carries this as `EDGE_MOUNT` in
+`hardware/design/placement.py`, checked by `tools/check_fit.py`; copy the shape, not the numbers.
+
+**Name the user-facing decisions and hand them over.** Which side the display faces, which way a ship
+switch reads, whether a status line reaches the MCU — these are product decisions wearing electrical
+clothes. Put them in front of Ty as options with costs and a recommendation, early, rather than
+choosing silently and having them found in a render. He decides fast when the decision is framed.
+
+**One rendered look before you call anything ready.** Every operability defect on Sage so far was
+obvious in a single picture and invisible in every numeric check: parts over a cut-out, parts past a
+chamfer, three inward-facing controls. Render it, look at it, and say what you looked at.
+
+**Write down the thing that was assumed everywhere and stated nowhere.** Sage's panel sits on the
+opposite face from the components. The FPC slot, the LED light pipe and the LED window X all depended
+on it; nothing said it, so it could not be checked and could not be questioned. When you notice you
+have relied on something three times, that is the signal to write it down — not that it is obviously
+true.
+
+**Say what a number does not cover.** "DRC 4 errors" on a board with no poured copper is a floor, not
+a result: clearance violations cannot appear where there is no copper. A number quoted without its
+scope is how a 28-segment board gets called review-ready.
 
 ## Phases and exit criteria
 
