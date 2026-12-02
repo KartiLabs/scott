@@ -113,7 +113,10 @@ someone can work from, and it is almost entirely what a reviewer reacts to.
   `karti-lifecycle`: the asset belongs to the repo, never to the agent; ask once if there
   isn't one, and say in the output whether the drawing got a logo or the name as text).
   Generate the frame as a `.kicad_wks` and point **both** the schematic and the board at it, so
-  there is one file to change. Reserve its rectangle in any generator: a title block larger than
+  there is one file to change. A logo goes in as `pngdata`, which is **space-separated hex** in
+  `(data "...")` lines — not base64. Written as base64 the bitmap silently fails to draw: the
+  frame renders, the cell is simply empty, and nothing reports it. Plot the board with
+  `--include-border-title` or you will not see the frame at all. Reserve its rectangle in any generator: a title block larger than
   KiCad's default is invisible to a placer, which will lay blocks straight over it.
 
 **What this means for a generator**

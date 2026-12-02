@@ -73,6 +73,11 @@ both unassemblable, both caught by eye on a render, neither by any tool.
 - Programming/debug header or pogo pads (ESP32: UART TX/RX, EN, IO0, 3V3, GND) reachable with the
   enclosure partly assembled.
 - Current-measurement option on the main rail (0 Ω or jumper) for battery-life testing.
+- **Give every test point and jumper a FOOTPRINT in the schematic.** Obvious until it bites: a
+  test point with an empty footprint field cannot be placed, and a board generator stops on the
+  first one. On Sage that is why the layout still carried the imported placement and why its
+  schematic-parity count was 154 — not a layout problem at all, 61 missing footprint fields.
+  `TestPoint:TestPoint_Pad_D1.5mm` meets the >= 1.0 mm rule below; a rail jumper is an 0603.
 - **At EVT, over-provision test points and jumpers deliberately.** They are nearly free at fab and they
   decide whether a bring-up surprise costs an afternoon or a board spin. Assume you will need to change
   filtering, terminations and bias networks on the bench.
