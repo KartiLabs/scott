@@ -73,6 +73,19 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
   labels sat on pads for two revisions. Any fallback path — "could not place", "no route found", "using
   the default" — must **name what it gave up on**, and ideally suggest the fix. Silence from a tool is
   not the same as success, and the cost of printing a line is nothing against the cost of not knowing.
+- **Report the bad successes too, not only the failures.** The same placer, once it reported what it
+  could not place, was still silent about what it moved **8.5 mm**: five labels had drifted far enough
+  to name the part next door, including `SHIP` away from the only switch it describes. A search that
+  "walks outward and takes the first clear spot" always succeeds and is often wrong. Put a threshold on
+  the fallback and report anything past it. The defect that mattered — a battery `+`/`−` pair marking
+  no pad at all on a three-pad connector — only became visible once the *successes* were printed.
+- **A checker that knows only pads does not know where the parts are.** A silkscreen label can be clear
+  of every pad and still sit inside the part's own body, which the 3D render shows and no clearance rule
+  does. If you are testing whether something may occupy a spot, test it against **courtyards**, not pads.
+- **Never approximate the board outline as a rectangle.** It has chamfers, cut-outs and slots, and the
+  rectangle is always the larger shape, so the approximation only ever says *yes* when the answer is no.
+  Sage hit this twice: parts past a corner chamfer, and then — in a different tool, months of work
+  later — a silk placer offering a position 0.5 mm outside that same chamfer. Use the outline polygon.
 - **Do not key an exception list on an identifier the tool can move.** A list of pads that needed hand
   routing was keyed on reference designators; one regeneration moved the wedged pad from R7 to R4 and
   the list silently stopped describing the board while still looking authoritative. Key on something
