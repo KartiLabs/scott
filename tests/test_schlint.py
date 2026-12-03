@@ -65,14 +65,14 @@ def counts(body: str, **nets) -> dict:
     for x in sh.symbols:
         for pin in x.pins:
             pin.net_full = pin.net
-    out["text_on_text"] = len(schlint.check_text_on_text(sh))
-    out["wire_through_text"] = len(schlint.check_wire_through_text(sh))
     out["frame_coverage"] = len(schlint.check_frame_coverage(sh))
     out["signal_flow"] = len(schlint.check_signal_flow(sh, rails))
     out["rating_margin"] = len(schlint.check_rating_margin(sh, {}))
-    out["text_on_body"] = len(schlint.check_text_on_body(sh))
+    for item in schlint.check_overlap(sh):
+        out["overlap:" + item["class"]] = out.get("overlap:" + item["class"], 0) + 1
+    for cls in schlint.OVERLAP_CLASSES:
+        out.setdefault("overlap:" + cls, 0)
     out["polarity"] = len(schlint.check_polarity(sh, rails))
-    out["power_collisions"] = len(schlint.check_power_collisions(sh))
     out["wrong_block"] = len(schlint.check_wrong_block(sh, rails))
     out["rotation"] = len(schlint.check_rotation(sh))
     mv, mr = schlint.check_values(sh)
@@ -88,7 +88,7 @@ def case(name, check, bad, good, bad_nets=None, good_nets=None):
 
 
 # Sage C6: capacitor turned 180, Reference justified left. KiCad draws it flipped, across the plates.
-case("text across plates (180-degree cap)", "text_on_body",
+case("text across plates (180-degree cap)", "overlap:symbol/text",
      sym("T:C", "C6", "10u/10V", 50, 50, 180, ref_at=(53.3, 48.7)),
      sym("T:C", "C6", "10u/10V", 50, 50, 0, ref_at=(53.3, 48.7)))
 # A diode drawn with the anode on the right
@@ -96,11 +96,11 @@ case("diode right-to-left", "polarity",
      sym("T:D", "D1", "B5819W", 50, 50, 180),
      sym("T:D", "D1", "B5819W", 50, 50, 0))
 # Sage #PWR01: a wire runs on past the GND pin, through the symbol
-case("wire through a GND symbol", "power_collisions",
+case("wire through a GND symbol", "overlap:wire/symbol",
      sym("T:GND", "#PWR1", "GND", 50, 50) + wire(50, 45, 50, 53),
      sym("T:GND", "#PWR1", "GND", 50, 50) + wire(50, 45, 50, 50))
 # Sage L-001: a GND symbol hanging across a block border
-case("GND symbol across a block border", "power_collisions",
+case("GND symbol across a block border", "overlap:border/content",
      sym("T:GND", "#PWR1", "GND", 50, 59) + "\n  (rectangle (start 30 30) (end 70 60))",
      sym("T:GND", "#PWR1", "GND", 50, 55) + "\n  (rectangle (start 30 30) (end 70 60))")
 # Sage R8: the battery-sense resistor drawn inside USB-C INPUT
@@ -122,6 +122,21 @@ case("value hidden from the drawing", "missing_value",
      sym("T:C", "C2", "22u/25V", 50, 50, val=False), sym("T:C", "C2", "22u/25V", 50, 50))
 
 
+# Sage D1/D2 (EPD PMIC) and LED1: a wire brought to the MIDDLE of the diode, then along its body to a pin
+case("wire routed through a diode's body", "overlap:wire/symbol",
+     sym("T:D", "D1", "B5819W", 50, 50, 90) + wire(40, 50, 50, 50) + wire(50, 50, 50, 46.19),
+     sym("T:D", "D1", "B5819W", 50, 50, 90) + wire(40, 46.19, 50, 46.19))
+case("two parts drawn on top of each other", "overlap:symbol/symbol",
+     sym("T:R", "R1", "10k", 50, 50) + sym("T:R", "R2", "10k", 50.5, 51, ref_at=(70, 70)),
+     sym("T:R", "R1", "10k", 50, 50) + sym("T:R", "R2", "10k", 60, 50, ref_at=(70, 70)))
+case("the same wire drawn twice", "overlap:wire/wire",
+     wire(40, 50, 60, 50) + wire(60, 50, 55, 50),
+     wire(40, 50, 60, 50) + wire(60, 50, 60, 60))
+case("a GND symbol dropped straight onto a pin", "overlap:pin/pin",
+     sym("T:R", "R1", "10k", 50, 50) + sym("T:GND", "#PWR1", "GND", 50, 53.81),
+     sym("T:R", "R1", "10k", 50, 50) + sym("T:GND", "#PWR1", "GND", 50, 56.35) + wire(50, 53.81, 50, 56.35))
+
+
 def block(title, x0, y0, x1, y1):
     return (f"\n  (rectangle (start {x0} {y0}) (end {x1} {y1}))"
             f'\n  (text "{title}" (at {x0 + 2} {y0 + 4} 0) (effects (font (size 1.6 1.6)) (justify left bottom)))')
@@ -131,12 +146,17 @@ def label(name, x, y, angle=0):
     return f'\n  (label "{name}" (at {x} {y} {angle}) (effects (font (size 1.27 1.27)) (justify left bottom)))'
 
 
+case("two blocks partly on top of each other", "overlap:border/border",
+     block("A", 20, 20, 80, 80) + block("B", 70, 30, 130, 90),
+     block("A", 20, 20, 80, 80) + block("B", 90, 30, 150, 90))
+case("a part drawn off the paper", "overlap:content/frame",
+     sym("T:R", "R1", "10k", 300, 50), sym("T:R", "R1", "10k", 280, 50))
 # Sage D2: a designator printed over a net label (the TPS_PGOOD photo in the journal)
-case("designator over a net label", "text_on_text",
+case("designator over a net label", "overlap:text/text",
      sym("T:R", "R1", "10k", 50, 50, ref_at=(52.54, 48.73)) + label("TPS_PGOOD", 52, 50.2),
      sym("T:R", "R1", "10k", 50, 50, ref_at=(52.54, 48.73)) + label("TPS_PGOOD", 52, 40))
 # Ty: "net labels are overlapping traces"
-case("wire through a net label", "wire_through_text",
+case("wire through a net label", "overlap:wire/text",
      label("SDA", 40, 50) + wire(40, 50, 60, 50) + wire(42, 45, 42, 55),
      label("SDA", 40, 50) + wire(40, 50, 60, 50) + wire(30, 45, 30, 55))
 # R3: blocks must cover 55-80 % of the frame (A4 = 297 x 210)

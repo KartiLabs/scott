@@ -241,7 +241,19 @@ same sheets at **77**. The drawing had not changed; four of the seven classes ha
 them. Enumerate the classes explicitly, in one tuple, so a class nobody measures is obvious from
 reading the list rather than from reading the code:
 
-`symbol/symbol · symbol/text · text/text · wire/symbol · wire/text · wire/wire · border/content`
+`symbol/symbol · symbol/text · text/text · wire/symbol · wire/text · wire/wire · border/content ·
+border/border · pin/pin · content/frame`
+
+`lint_schematic`'s `overlap` check is that tuple (`OVERLAP_CLASSES` in karti-hw). It returns one
+count plus `overlap_by_class`. **Every class gates at zero.** Ty: "overlap in a schematic is just bad
+news." Power symbols are symbols like any other, so a GND symbol with a wire run through it is
+`wire/symbol`, and one dropped straight onto a pin is `pin/pin`. On Sage the totals were 175 (import),
+106 (generator), **43 (Ty's hand pass)** and 108 (today).
+
+**A wire never enters a symbol except at a pin.** Sage's generator brought the anode-side wire of
+D1 and D2 (the EPD PMIC's B5819Ws) and of the status LED to the *middle* of the diode, then ran it
+along the body to a pin. The diode then reads as shorted and its direction can't be read. That was
+Ty's "diode orientation on EPD PMIC". It is `wire/symbol`, and a generator should refuse to emit it.
 
 The class that is always missing is **text on a symbol body** — a value or pin name printed across
 the part it belongs to. It is the defect a reviewer notices first and the one no tool catches,
@@ -298,12 +310,12 @@ snapshots blind against the agent. The grades agreed, but Ty's notes named five 
 the agent's evidence mentioned. Each one is now a rule, and each is measured by `lint_schematic`
 (karti-hw). Run it before and after every schematic change, and put the counts in the PR next to ERC.
 
-1. **Power symbols get clearance in the direction they draw** (L-001, `power_collisions`). A GND symbol
+1. **Power symbols get clearance in the direction they draw** (L-001, `overlap`). A GND symbol
    draws downward and a rail symbol draws upward. Nothing may sit in that space: no wire running on
    past the pin, no block border, no part, no note. On Sage, 20 power symbols were drawn into a wire or
    a border. Ty: "power flags ... colliding with traces in the power flag rectangles, which is tough to
    read."
-2. **Polarity reads at a glance** (L-002, `polarity`, `text_on_body`).
+2. **Polarity reads at a glance** (L-002, `polarity`, `overlap`).
    - A series diode or LED points left to right, or top to bottom.
    - A shunt diode (anode to ground, or cathode to a rail) points cathode-up, toward the rail.
    - Nothing touches a polarised body: no designator, no value, no pin name.
@@ -339,11 +351,13 @@ the agent's evidence mentioned. Each one is now a rule, and each is measured by 
 Ty, after round 1: the unmeasured checks "should be checked since they are important to the overall
 flow and readability." They are, in the same tool:
 
-- **`text_on_text`**: two pieces of text over each other: designators, values, labels, notes, power
-  symbol names. On Sage it found D2's designator printed over `TPS_PGOOD`, the photo in the journal.
-- **`wire_through_text`**: a wire drawn through a label, designator, value or note. A local label sits
-  *above* its own wire, so that wire is exempt. Sizing labels from their anchor instead invented 260
-  hits on Sage.
+- **Every overlap class**, as one count (above). On Sage that found D2's designator printed over
+  `TPS_PGOOD` (the photo in the journal), wires doubled back over themselves, and a 3V3 symbol sitting
+  directly on R41's pin.
+- **A local label sits *above* its own wire**, so that wire is exempt from `wire/text`. **A global
+  label's text runs away from its anchor in the direction of its angle** (0° right, 180° left), whatever
+  its `justify` says. Getting either wrong invents hits: on Sage, 260 of the first and every 180° global
+  label inside its own IC for the second.
 - **`frame_coverage`**: titled blocks cover 55–80 % of the frame. Sage reads 33 %, 29 % and 38 %, which
   agrees with Sage's own checker.
 - **`signal_flow`**: a block is drawn after the block that feeds it: to its right on the same row, or
@@ -598,6 +612,6 @@ It comes with obligations:
 - [ ] Netlist checked pin-for-pin against the design tables
 - [ ] ERC errors zero, every remaining warning explained in the gate doc rather than suppressed
 - [ ] Nothing overlaps; no part reachable only through a label that should have been a wire
-- [ ] `lint_schematic` run before and after, all 13 counts in the PR beside ERC. Every remaining item
+- [ ] `lint_schematic` run before and after, every count in the PR beside ERC, `overlap` at zero in every class. Every remaining item
       fixed or explained, and its `not_measured` list read rather than assumed clean
 - [ ] Every capacitor rated ≥ 1.5× the voltage across it (2× for X5R/X7R); unknown rails in `karti.yml`

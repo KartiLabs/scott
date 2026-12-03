@@ -3,19 +3,17 @@
 Each check exists because a reviewer found the defect by eye and no tool counted it. The source is
 the calibration lessons in KartiLabs/scott-training (calibration/lessons.md).
 
-  text_on_body       a visible designator or value drawn across a symbol body          (karti-schematic rule 6)
+  overlap            anything drawn on anything else, ONE count over every class in OVERLAP_CLASSES:
+                     symbol/symbol, symbol/text, text/text, wire/symbol, wire/text, wire/wire,
+                     border/content, border/border, pin/pin, content/frame   (rule 6, L-001, L-002)
   polarity           a diode or LED whose direction does not read left-to-right,
                      top-to-bottom in a series path, or cathode-up in a shunt to ground (L-002)
-  power_collisions   a power or PWR_FLAG symbol drawn into a wire, a block border,
-                     another symbol, or text                                           (L-001)
   wrong_block        a part inside a titled block that shares no signal net with
                      anything else in that block                                       (L-003)
   rotation           a two-pin part drawn vertical in a horizontal run, or the reverse (L-004)
   missing_value      C, L, R, F with no value, or a hidden one                         (L-005)
   missing_rating     C without a voltage rating; L or F without a current rating       (L-005)
   rating_margin      C rated below 1.5x the voltage across it (2x is better for ceramics)
-  text_on_text       two pieces of text printed over each other                        (rule 6)
-  wire_through_text  a wire drawn through a label, designator, value or note           (rule 6)
   frame_coverage     titled blocks cover less than 55 % or more than 80 % of the frame (composition)
   signal_flow        a block drawn to the left of, or a row above, the block feeding it (rule 4)
   sheet_connections  a net that leaves the sheet but is missing from SHEET CONNECTIONS (composition)
@@ -43,14 +41,12 @@ from pathlib import Path
 from . import kicad
 from .sexpr import child, children, head, parse
 
-CHECKS = ("text_on_body", "text_on_text", "wire_through_text", "power_collisions", "polarity",
-          "wrong_block", "rotation", "frame_coverage", "signal_flow", "sheet_connections",
-          "missing_value", "missing_rating", "rating_margin")
+CHECKS = ("overlap", "polarity", "wrong_block", "rotation", "frame_coverage", "signal_flow",
+          "sheet_connections", "missing_value", "missing_rating", "rating_margin")
 NEEDS_NETS = {"wrong_block", "signal_flow", "sheet_connections", "rating_margin"}
 
 NOT_MEASURED = {
     "glyph_exact_text": "text extents are estimated from character count, not rendered glyphs",
-    "symbol_overlap": "symbol body against symbol body (karti-schematic overlap class symbol/symbol)",
 }
 
 CHAR_W = 0.94            # mm per character per mm of font size (KiCad schematic font, measured on Sage)
@@ -181,9 +177,10 @@ def label_box(kind, txt, x, y, angle, size, justify) -> Box:
         return Box(x - off - h, y, x - off, y + w)
     flag = h                    # the pennant drawn around the text
     total = w + flag
-    right = "right" not in justify     # text runs away from the anchor
+    # The text runs AWAY from the anchor in the direction of the angle: 0 right, 180 left, 90 up, 270 down.
+    # (Reading `justify` instead put every 180-degree global label on Sage inside the IC it connects to.)
     if a in (0, 180):
-        if (a == 0) == right:
+        if a == 0:
             return Box(x, y - 0.75 * h, x + total, y + 0.75 * h)
         return Box(x - total, y - 0.75 * h, x, y + 0.75 * h)
     if a == 90:
@@ -426,22 +423,6 @@ def _item(check, sh, ref, detail, x=None, y=None):
     return d
 
 
-def check_text_on_body(sh: Sheet):
-    out = []
-    # No inset: on a capacitor the body IS two plate lines 1.5 mm apart, so the outline is the graphic,
-    # and text crossing it is exactly the defect.
-    bodies = [(s, s.body) for s in sh.symbols if s.body and not s.power and s.body.valid]
-    for s in sh.symbols:
-        if s.power:
-            continue
-        for fld, txt, tb in s.texts:
-            for o, ob in bodies:
-                if tb.hits(ob):
-                    whose = "its own" if o is s else f"{o.ref}'s"
-                    out.append(_item("text_on_body", sh, s.ref, f"{fld} '{txt}' printed across {whose} body", tb.x0, tb.y0))
-    return out
-
-
 def _is_rail(net: str, rails: set[str]) -> bool:
     return bool(net) and (net in rails or bool(GROUND.match(net)))
 
@@ -470,46 +451,6 @@ def check_polarity(sh: Sheet, rails: set[str]):
             out.append(_item("polarity", sh, s.ref, f"shunt diode drawn cathode-down (A={a.net or '?'}, K={k.net or '?'}): cathode goes up, toward the rail", s.x, s.y))
         elif not shunt and dy < 0:
             out.append(_item("polarity", sh, s.ref, f"series diode drawn bottom-to-top (A={a.net or '?'}, K={k.net or '?'})", s.x, s.y))
-    return out
-
-
-def check_power_collisions(sh: Sheet):
-    out = []
-    borders = sh.rects
-    others = [s for s in sh.symbols if s.body and not s.power]
-    for p in sh.symbols:
-        if not p.power or not p.body:
-            continue
-        own_pin = {(round(q.x, 2), round(q.y, 2)) for q in p.pins}
-        box = p.body
-        for _, txt, tb in p.texts:
-            box = Box(min(box.x0, tb.x0), min(box.y0, tb.y0), max(box.x1, tb.x1), max(box.y1, tb.y1))
-        inner = box.inset(0.2)
-        if not inner.valid:
-            continue
-        hits = []
-        for a, b in sh.wires:
-            if (round(a[0], 2), round(a[1], 2)) in own_pin or (round(b[0], 2), round(b[1], 2)) in own_pin:
-                continue
-            if seg_hits_box(a, b, inner):
-                hits.append("a wire")
-                break
-        for r in borders:
-            edges = (((r.x0, r.y0), (r.x1, r.y0)), ((r.x1, r.y0), (r.x1, r.y1)),
-                     ((r.x1, r.y1), (r.x0, r.y1)), ((r.x0, r.y1), (r.x0, r.y0)))
-            if any(seg_hits_box(a, b, inner) for a, b in edges):
-                hits.append("a block border")
-                break
-        for o in others:
-            if o.body.inset(BODY_INSET).valid and inner.hits(o.body.inset(BODY_INSET)):
-                hits.append(f"{o.ref}'s body")
-                break
-        for txt, tb, *_ in sh.texts:
-            if inner.hits(tb):
-                hits.append(f"note text '{txt[:24]}'")
-                break
-        if hits:
-            out.append(_item("power_collisions", sh, p.ref, f"{p.value} symbol drawn into " + ", ".join(hits), p.x, p.y))
     return out
 
 
@@ -634,51 +575,170 @@ def _buckets(items, key, cell=10.0):
     return grid
 
 
-def check_text_on_text(sh: Sheet):
-    """Two pieces of text printed over each other. A designator over its own value counts too."""
+OVERLAP_CLASSES = (
+    "symbol/symbol",    # two symbol graphics on top of each other (power symbols included)
+    "symbol/text",      # any text across any symbol graphic: designator, value, label, note
+    "text/text",        # two pieces of text over each other
+    "wire/symbol",      # a wire through a symbol graphic, not ending at one of its pins
+    "wire/text",        # a wire through text (a local label's own wire is exempt: KiCad draws it above)
+    "wire/wire",        # two wires sharing a span: the same copper drawn twice (crossings are fine)
+    "border/content",   # a block border through a symbol or text
+    "border/border",    # two blocks partly on top of each other (nesting is fine)
+    "pin/pin",          # pins of two different symbols on one point: KiCad joins them silently
+    "content/frame",    # anything drawn off the paper
+)
+"""Every way two things on a schematic can land on each other, in ONE tuple, so a class nobody measures
+is visible from reading the list (karti-schematic: "overlap is ONE measurement"). Ty: overlap in a
+schematic is just bad news, so every class gates at zero."""
+
+TOUCH = 0.1        # shrink boxes this much so things that merely touch are not counted
+
+
+def check_overlap(sh: Sheet):
+    out = []
+
+    def add(cls, ref, detail, x=None, y=None):
+        it = _item("overlap", sh, ref, f"[{cls}] {detail}", x, y)
+        it["class"] = cls
+        out.append(it)
+
+    syms = [x for x in sh.symbols if x.body and x.body.valid]
+    bodies = [(x, x.body.inset(TOUCH)) for x in syms]
     texts = _all_texts(sh)
-    shrunk = [t[2].inset(0.1) for t in texts]
-    seen, out = set(), []
-    for cell in _buckets(texts, lambda t: t[2]).values():
+    tboxes = [t[2].inset(TOUCH) for t in texts]
+    tgrid = _buckets(texts, lambda t: t[2])
+
+    def near_texts(box):
+        found = set()
+        for gx in range(int(box.x0 // 10), int(box.x1 // 10) + 1):
+            for gy in range(int(box.y0 // 10), int(box.y1 // 10) + 1):
+                found.update(tgrid.get((gx, gy), ()))
+        return found
+
+    def name(x):
+        return f"{x.value} symbol {x.ref}" if x.power else x.ref
+
+    # symbol/symbol
+    for i in range(len(bodies)):
+        for j in range(i + 1, len(bodies)):
+            (a, ba), (b, bb) = bodies[i], bodies[j]
+            if ba.valid and bb.valid and ba.hits(bb):
+                add("symbol/symbol", a.ref, f"{name(a)} drawn on top of {name(b)}", a.x, a.y)
+
+    # symbol/text: no inset on the body. On a capacitor the body IS two plate lines 1.5 mm apart.
+    for x in syms:
+        for k in near_texts(x.body):
+            owner, desc, box = texts[k]
+            # full text box against the bare graphic: plate lines are drawn ~0.25 mm thick, so even a
+            # 0.1 mm geometric overlap is ink on ink (C6 on Sage)
+            if box.valid and box.hits(x.body):
+                add("symbol/text", owner, f"{desc} printed across {'its own' if owner == x.ref else name(x) + chr(39) + 's'} body",
+                    box.x0, box.y0)
+
+    # text/text
+    seen = set()
+    for cell in tgrid.values():
         for i in range(len(cell)):
             for j in range(i + 1, len(cell)):
                 a, b = cell[i], cell[j]
                 if (a, b) in seen:
                     continue
                 seen.add((a, b))
-                ta, tb = texts[a], texts[b]
-                if ta[2] == tb[2] and ta[1] == tb[1]:
-                    continue                    # the same text twice is a different defect (duplicate)
-                if shrunk[a].valid and shrunk[b].valid and shrunk[a].hits(shrunk[b]):
-                    out.append(_item("text_on_text", sh, ta[0], f"{ta[1]} overlaps {tb[1]}", ta[2].x0, ta[2].y0))
-    return out
+                if tboxes[a].valid and tboxes[b].valid and tboxes[a].hits(tboxes[b]):
+                    add("text/text", texts[a][0], f"{texts[a][1]} overlaps {texts[b][1]}", texts[a][2].x0, texts[a][2].y0)
 
-
-def check_wire_through_text(sh: Sheet):
-    """A wire drawn through text: net labels, designators, values, notes. A label's own wire is exempt;
-    KiCad draws the glyphs above it."""
-    texts = _all_texts(sh)
+    # wire/symbol and wire/text
     anchors = {(round(x, 2), round(y, 2)) for x, y in sh.label_anchors}
-    out = []
-    grid = _buckets(texts, lambda t: t[2])
+    hit_text = set()
     for (x0, y0), (x1, y1) in sh.wires:
         ends = {(round(x0, 2), round(y0, 2)), (round(x1, 2), round(y1, 2))}
-        cand = set()
-        for gx in range(int(min(x0, x1) // 10), int(max(x0, x1) // 10) + 1):
-            for gy in range(int(min(y0, y1) // 10), int(max(y0, y1) // 10) + 1):
-                cand.update(grid.get((gx, gy), ()))
-        for i in cand:
-            owner, desc, box = texts[i]
-            inner = box.inset(0.15)
-            if owner.startswith("label") and ends & anchors:
+        seg = Box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        for x, bx in bodies:
+            if not bx.valid or not (seg.x0 <= bx.x1 and bx.x0 <= seg.x1 and seg.y0 <= bx.y1 and bx.y0 <= seg.y1):
                 continue
+            # a pin may sit inside the graphic (power symbols, zero-length pins): a wire ENDING there is fine,
+            # one that carries on past it is not
+            inside = bx.inset(0.15) if bx.inset(0.15).valid else bx
+            if seg_hits_box((x0, y0), (x1, y1), inside):
+                pins = {(round(p.x, 2), round(p.y, 2)) for p in x.pins}
+                if ends & pins:
+                    end = (ends & pins).pop()
+                    other = (x1, y1) if (round(x0, 2), round(y0, 2)) == end else (x0, y0)
+                    mid = ((end[0] + other[0]) / 2, (end[1] + other[1]) / 2)
+                    if not inside.contains(*mid) and not inside.contains(*other):
+                        continue
+                add("wire/symbol", x.ref, f"a wire runs through {name(x)}", x.x, x.y)
+        for k in near_texts(seg):
+            owner, desc, box = texts[k]
+            if k in hit_text or (owner.startswith("label") and ends & anchors):
+                continue
+            inner = box.inset(0.15)
             if inner.valid and seg_hits_box((x0, y0), (x1, y1), inner):
-                out.append(_item("wire_through_text", sh, owner, f"a wire runs through {desc}", box.x0, box.y0))
-    # one item per text, however many wires cross it
-    uniq = {}
-    for it in out:
-        uniq.setdefault((it["ref"], it["detail"]), it)
-    return list(uniq.values())
+                hit_text.add(k)
+                add("wire/text", owner, f"a wire runs through {desc}", box.x0, box.y0)
+
+    # wire/wire: collinear segments sharing a span
+    rows, cols = {}, {}
+    for (x0, y0), (x1, y1) in sh.wires:
+        if abs(y0 - y1) < 0.01:
+            rows.setdefault(round(y0, 2), []).append((min(x0, x1), max(x0, x1)))
+        elif abs(x0 - x1) < 0.01:
+            cols.setdefault(round(x0, 2), []).append((min(y0, y1), max(y0, y1)))
+    for axis, groups in (("y", rows), ("x", cols)):
+        for k, spans in groups.items():
+            spans.sort()
+            for i in range(len(spans)):
+                for j in range(i + 1, len(spans)):
+                    if spans[j][0] >= spans[i][1] - 0.01:
+                        break
+                    lo, hi = spans[j][0], min(spans[i][1], spans[j][1])
+                    if hi - lo > 0.01:
+                        x, y = (lo, k) if axis == "y" else (k, lo)
+                        add("wire/wire", "-", f"two wires share {hi - lo:.2f} mm at {axis}={k}", x, y)
+
+    # border/content and border/border
+    rects = sh.rects
+    for r in rects:
+        edges = (((r.x0, r.y0), (r.x1, r.y0)), ((r.x1, r.y0), (r.x1, r.y1)),
+                 ((r.x1, r.y1), (r.x0, r.y1)), ((r.x0, r.y1), (r.x0, r.y0)))
+        for x, bx in bodies:
+            if bx.valid and any(seg_hits_box(a, b, bx) for a, b in edges):
+                add("border/content", x.ref, f"a block border runs through {name(x)}", x.x, x.y)
+        for k in near_texts(r):
+            if tboxes[k].valid and any(seg_hits_box(a, b, tboxes[k]) for a, b in edges):
+                add("border/content", texts[k][0], f"a block border runs through {texts[k][1]}", texts[k][2].x0, texts[k][2].y0)
+    for i in range(len(rects)):
+        for j in range(i + 1, len(rects)):
+            a, b = rects[i], rects[j]
+            def within(p, q):
+                return p.x0 >= q.x0 - 0.01 and p.y0 >= q.y0 - 0.01 and p.x1 <= q.x1 + 0.01 and p.y1 <= q.y1 + 0.01
+            if a.inset(TOUCH).hits(b.inset(TOUCH)) and not within(a, b) and not within(b, a):
+                add("border/border", "-", f"two blocks overlap at ({max(a.x0, b.x0):.1f}, {max(a.y0, b.y0):.1f})",
+                    max(a.x0, b.x0), max(a.y0, b.y0))
+
+    # pin/pin
+    at = {}
+    for x in sh.symbols:
+        for p in x.pins:
+            at.setdefault((round(p.x, 2), round(p.y, 2)), []).append((x, p))
+    for pt, ps in at.items():
+        owners = {id(x) for x, _ in ps}
+        if len(owners) > 1:
+            add("pin/pin", ps[0][0].ref, "pins of " + ", ".join(sorted({name(x) for x, _ in ps}))
+                + " sit on one point: a connection with no wire, invisible on the drawing", *pt)
+
+    # content/frame
+    if all(sh.paper):
+        frame = Box(0, 0, sh.paper[0], sh.paper[1])
+        def off(b):
+            return b.x0 < frame.x0 or b.y0 < frame.y0 or b.x1 > frame.x1 or b.y1 > frame.y1
+        for x in syms:
+            if off(x.body):
+                add("content/frame", x.ref, f"{name(x)} is drawn off the paper", x.x, x.y)
+        for owner, desc, box in texts:
+            if off(box):
+                add("content/frame", owner, f"{desc} is drawn off the paper", box.x0, box.y0)
+    return out
 
 
 COVER_LO, COVER_HI = 0.55, 0.80
@@ -957,10 +1017,7 @@ def lint(root: str | Path, checks: list[str] | None = None, nets: bool = True,
     external = {sh.name: frozenset(f.rsplit("/", 1)[-1] for f, n in on.items() if sh.name in n and len(n) > 1)
                 for sh in sheets}
     per_sheet = {
-        "text_on_body": check_text_on_body,
-        "text_on_text": check_text_on_text,
-        "wire_through_text": check_wire_through_text,
-        "power_collisions": check_power_collisions,
+        "overlap": check_overlap,
         "polarity": lambda sh: check_polarity(sh, rails),
         "wrong_block": lambda sh: check_wrong_block(sh, rails),
         "rotation": check_rotation,
@@ -990,10 +1047,14 @@ def lint(root: str | Path, checks: list[str] | None = None, nets: bool = True,
             not_measured["rating_margin_unknown_voltage"] = (
                 f"{len(unknown)} capacitors sit on nets with no known voltage (add them under `rails:` in "
                 f"karti.yml): " + ", ".join(unknown[:12]) + ("..." if len(unknown) > 12 else ""))
+    by_class = None
+    if "overlap" in items:
+        by_class = {c: sum(1 for it in items["overlap"] if it["class"] == c) for c in OVERLAP_CLASSES}
     return {
         "sheets": [sh.name for sh in sheets],
         "symbols": sum(1 for sh in sheets for s in sh.symbols if not s.power),
         "counts": {k: len(v) for k, v in items.items()},
+        "overlap_by_class": by_class,
         "items": items,
         "not_measured": not_measured,
     }

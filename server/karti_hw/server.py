@@ -122,15 +122,15 @@ BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MANUFACTURER_NAME,MANUFACTUR
 @server.tool(annotations=READ_ONLY)
 def lint_schematic(
     repo: str,
-    checks: list[Literal["text_on_body", "text_on_text", "wire_through_text", "power_collisions", "polarity",
-                         "wrong_block", "rotation", "frame_coverage", "signal_flow", "sheet_connections",
-                         "missing_value", "missing_rating", "rating_margin"]] | None = None,
+    checks: list[Literal["overlap", "polarity", "wrong_block", "rotation", "frame_coverage", "signal_flow",
+                         "sheet_connections", "missing_value", "missing_rating", "rating_margin"]] | None = None,
     limit: int = 25,
 ) -> dict:
     """Measure the bench-readability defects ERC cannot see, across every sheet.
 
-    Text: printed across a symbol body, over other text, or with a wire through it. Symbols: power
-    symbols drawn into wires/borders/parts, diodes that don't read left-to-right (cathode-up in a shunt),
+    Overlap, as ONE count with `overlap_by_class`, over every class: symbol/symbol, symbol/text,
+    text/text, wire/symbol, wire/text, wire/wire, border/content, border/border, pin/pin, content/frame
+    (power symbols included). Symbols: diodes that don't read left-to-right (cathode-up in a shunt),
     two-pin parts rotated against their run. Composition: parts in a block whose circuit they don't serve,
     blocks covering outside 55-80 % of the frame, a block drawn before the block that feeds it, nets that
     leave a sheet but are missing from its SHEET CONNECTIONS table. Values: C/L/R/F with no visible value,
