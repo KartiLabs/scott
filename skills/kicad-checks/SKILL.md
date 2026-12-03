@@ -91,6 +91,17 @@ Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
   the list silently stopped describing the board while still looking authoritative. Key on something
   stable, or replace the list with a **budget** — "at most four pads may fail this, and the build stops
   at five" — which stays true as the design moves.
+- **A count of zero has to prove it could have counted something.** A readability checker on Sage
+  reported *zero duplicate block titles* on a sheet that plainly carries two boxes titled `IC2 NOTE`.
+  The regex that found text used a `[^(]*` gap to reach the coordinates, and that gap cannot cross
+  `(exclude_from_sim no)` — so it matched **nothing at all**, and "nothing matched" and "nothing is
+  wrong" print identically. Then the same check, repaired, still read zero, because titles are
+  justified `left bottom` and sit on the **bottom** edge of their tab box while the code looked at the
+  top. Two different silent zeros in one afternoon.
+  So: any tool that parses a design file should compare its own yield against a naive count of the
+  token in the raw text — `len(TEXT.findall(src))` against `src.count('(text "')` — and fail loudly
+  when it is reading fewer items than the file contains. Every count it prints is otherwise a floor,
+  not a measurement. Cheap to write, and it catches the whole class rather than the instance.
 - **Measure HEAD yourself for the "before" number.** Quoting a number from earlier in the conversation is
   how a PR ends up with a before/after that nobody can reproduce.
 

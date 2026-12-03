@@ -199,6 +199,69 @@ placer announcing on the drawing that it failed.
   nobody can read. Measure overlaps, measure that every part is in a declared block, and then look at
   the drawing.
 
+## Readability is a number, and the generator owns it
+
+The house style above says what a good sheet looks like. These are the numbers that decide whether
+it *is* one. Put them in a checker on day one — "looks better" is not a review, and a style rule
+nobody measures is a style rule the generator quietly ignores.
+
+- **Stacked net labels get 3.81 mm centres, never 2.54.** On Sage, 90 label pairs across three
+  sheets sat at exactly 2.54 mm — the grid pitch — and at 1.27 mm text height that leaves no white
+  between rows. A 23-pin module ended up with two vertical smears of text where its pin names should
+  be. Every one of the 90 was at the same spacing, so this is one constant in the generator, not a
+  scatter of near-misses: it is the cheapest large readability win available and it is worth doing
+  before any layout work.
+- **The frame wants 55–80 % coverage.** Below that the reader's eye travels further than the circuit
+  does; above it the blocks stop reading as separate. Sage's three sheets measured 29 %, 34 % and
+  38 % — two thirds blank — *while their contents were crowded*. That combination is the signature
+  of a generator that spaces tightly within a block and loosely between blocks, which is backwards,
+  and it is a much better diagnostic than either number alone.
+- **A block box is its contents plus one grid unit, derived — never chosen and then filled.** Both
+  errors are real: boxes too narrow for their titles, and a `PWR_FLAG` box 100 mm wide holding two
+  items.
+- **No two blocks on a sheet share a title**, no label on the drawing carries an internal prefix
+  (`n_CC1` and `CC1` must not both appear to a reader), and a note box has **one** border, not a
+  title bar plus an inner rectangle.
+- **Make the quality metric a ratchet, not a report.** Write today's counts into the checker as a
+  baseline; a count going **up** fails as a regression, and a count going **down** also fails, with
+  instructions to write the better number in. A report nobody must act on rots — nothing has to read
+  it, so nothing does. A ratchet cannot rot, it is green the day it lands, and every improvement is
+  locked in instead of being given back the next time someone touches the generator.
+
+## Formatting lives in a table, never in the .kicad_sch
+
+**A generated drawing and a hand-formatted drawing cannot both be the source.** This is the single
+most expensive thing to get wrong, because it is not obvious until the work is already lost.
+
+On Sage the user hand-finished three sheets in KiCad and committed them as the example of what the
+drawing should look like. Four minutes later a "repair" commit restored all three byte-for-byte to
+their pre-format state — and the commit message described surgery (four junctions, a rotated diode)
+rather than the wholesale restore it actually was, so nothing in the record read as a warning. The
+same commit then set `schematic_source: hand` to protect the format pass, around a file that no
+longer contained it, which left the generator switched off and the drawing-quality gate reading
+`NOT MEASURED` for the rest of the project.
+
+Three lessons, in order of cost:
+
+1. **Never fix a file by restoring an older copy when the version being replaced holds a person's own
+   work.** Repair in place, or say in the *first line* of the commit message that you are discarding
+   their edit and what it cost. Say what the commit did to the file, not what the ideal fix would
+   have been.
+2. **Hand edits to a generated file are invisible in review.** A KiCad GUI save rewrites every sheet
+   in its own serialisation — that one added 23,000 lines without changing the circuit — so the real
+   change hides inside the reformat. It also silently drops junctions when blocks move: that save
+   lost 15 on one sheet, and with them five connections and a diode orientation, none of it visible
+   in the drawing because it all still *looks* connected.
+3. **So formatting belongs in a reviewable table the generator consumes**, exactly as silkscreen
+   positions do on the board side — a `SILK`-style table that the generator honours and **reports on
+   when it cannot**. Then formatting survives every regeneration, it is diffable, and a position that
+   cannot be met is a build message rather than a silent drift. Build that table *before* turning a
+   generator back on over hand-edited sheets, or the loss repeats exactly.
+
+If a schematic is currently hand-owned and the generator is disabled, that is a stalemate, not a
+solution: the drawing is frozen and nothing checks it. Say so, and measure what can be measured from
+the committed files meanwhile.
+
 ## Before drawing: verify every symbol against the datasheet
 
 Most schematic defects that survive to the bench are symbol defects, not wiring defects. They are
@@ -384,7 +447,9 @@ It comes with obligations:
 ## Reviewing a schematic (checklist)
 
 - [ ] Acceptance test above, on each sheet
-- [ ] Every block titled; blocks fill the frame with even whitespace; sheet size suits the content
+- [ ] Every block titled, titles unique; blocks fill 55–80 % of the frame with even whitespace
+- [ ] No two stacked labels closer than 3.81 mm; no internal net prefixes on the drawing
+- [ ] Any hand formatting lives in a table the generator reads, not inside the `.kicad_sch`
 - [ ] No large IC with discretes crowded against its pins; bulk decoupling drawn as a comb
 - [ ] No "did not fit" bank anywhere on the drawing
 - [ ] Cross-sheet nets listed in a `SHEET CONNECTIONS` block; design intent noted on the drawing
