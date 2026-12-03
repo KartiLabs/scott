@@ -10,7 +10,7 @@ for yourself.**
 
 - [ ] Claude desktop app (Code tab) or Claude Code CLI, signed in
 - [ ] `karti` plugin enabled (`~/.claude/settings.json` lists the KartiLabs marketplace). In a session, ask
-      *"what karti tools and skills do you have?"*: you should see 11 tools and 10 skills.
+      *"what karti tools and skills do you have?"*: you should see 12 tools and 10 skills.
 - [ ] KiCad 10.0.x, same version on every machine
 - [ ] Fusion open and signed in, **KartiFusion** add-in running (Shift+S → Add-Ins → Run on Startup ticked)
 - [ ] `gh` signed in as `tykartiganer45`; repos cloned under `~/Documents/personal-repos/`

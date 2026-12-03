@@ -241,7 +241,19 @@ same sheets at **77**. The drawing had not changed; four of the seven classes ha
 them. Enumerate the classes explicitly, in one tuple, so a class nobody measures is obvious from
 reading the list rather than from reading the code:
 
-`symbol/symbol · symbol/text · text/text · wire/symbol · wire/text · wire/wire · border/content`
+`symbol/symbol · symbol/text · text/text · wire/symbol · wire/text · wire/wire · border/content ·
+border/border · pin/pin · content/frame`
+
+`lint_schematic`'s `overlap` check is that tuple (`OVERLAP_CLASSES` in karti-hw). It returns one
+count plus `overlap_by_class`. **Every class gates at zero.** Ty: "overlap in a schematic is just bad
+news." Power symbols are symbols like any other, so a GND symbol with a wire run through it is
+`wire/symbol`, and one dropped straight onto a pin is `pin/pin`. On Sage the totals were 175 (import),
+106 (generator), **43 (Ty's hand pass)** and 108 (today).
+
+**A wire never enters a symbol except at a pin.** Sage's generator brought the anode-side wire of
+D1 and D2 (the EPD PMIC's B5819Ws) and of the status LED to the *middle* of the diode, then ran it
+along the body to a pin. The diode then reads as shorted and its direction can't be read. That was
+Ty's "diode orientation on EPD PMIC". It is `wire/symbol`, and a generator should refuse to emit it.
 
 The class that is always missing is **text on a symbol body** — a value or pin name printed across
 the part it belongs to. It is the defect a reviewer notices first and the one no tool catches,
@@ -290,6 +302,79 @@ in a horizontal run, a connector whose pins face the block it feeds, a two-pin d
 the rail it sits on. A generator that only ever emits one orientation will produce elbows and long
 stubs to reach pins that a 90° rotation would have put next to each other, and those elbows are
 where wire/symbol and wire/text collisions come from.
+
+## Rules from calibration round 1
+
+In calibration round 1 (KartiLabs/scott-training, `calibration/lessons.md`), Ty graded six Sage
+snapshots blind against the agent. The grades agreed, but Ty's notes named five defects that none of
+the agent's evidence mentioned. Each one is now a rule, and each is measured by `lint_schematic`
+(karti-hw). Run it before and after every schematic change, and put the counts in the PR next to ERC.
+
+1. **Power symbols get clearance in the direction they draw** (L-001, `overlap`). A GND symbol
+   draws downward and a rail symbol draws upward. Nothing may sit in that space: no wire running on
+   past the pin, no block border, no part, no note. On Sage, 20 power symbols were drawn into a wire or
+   a border. Ty: "power flags ... colliding with traces in the power flag rectangles, which is tough to
+   read."
+2. **Polarity reads at a glance** (L-002, `polarity`, `overlap`).
+   - A series diode or LED points left to right, or top to bottom.
+   - A shunt diode (anode to ground, or cathode to a rail) points cathode-up, toward the rail.
+   - Nothing touches a polarised body: no designator, no value, no pin name.
+   - A diode that has to break this rule (a negative charge pump drawn with its output on the right)
+     gets a note saying so.
+   - On Sage, D5 (VBUS → VSYS_RAW) and the charge LED were both drawn right to left.
+3. **A part belongs to the block whose circuit it serves** (L-003, `wrong_block`). Inside its block, a
+   part must share a signal net with something else in the block. A part that shares none is in the
+   wrong place, and the reader will take it for something else. R8, the battery-sense divider's low
+   side, sat inside `USB-C INPUT`, and Ty read it as an LED resistor. The same check found the charge
+   LED in `USB ESD` and the ADC filter cap in `BULK DECOUPLING`.
+4. **Rotate a two-pin part into its run** (L-004, `rotation`). If both pins' wires leave horizontally,
+   draw the part horizontal, and the reverse. "Vertical parts where they can be horizontal" is the most
+   common reason a sheet looks staggered.
+5. **Value and rating are on the drawing, not only in the fields** (L-005, `missing_value`,
+   `missing_rating`).
+   - Every C, L, R and F shows a value.
+   - Every C also shows a voltage rating, and every L and F a current rating: `C21 / 100nF / 50V`.
+   - A rating kept in a hidden field doesn't count. Sage's imported C2 carried `CAPACITANCE 22uF` and
+     `VOLTAGE RATING 25V`, both hidden, and Ty read it as "no value".
+6. **A capacitor is rated for its rail, with margin** (`rating_margin`). The rating is at least
+   **1.5×** the voltage across the part. Aim for **2×** on class-II ceramics (X5R, X7R): they lose much
+   of their capacitance under DC bias, so a 6.3 V part on a 5 V rail is both under-margined and
+   under-valued. The check reads the voltage from net names (`3V3`, `1V8`, `+12V`, `-20V`, `VBUS`,
+   `VBATT`). Rails it can't read go in `karti.yml`:
+   ```yaml
+   rails: {VPOS: 15, VNEG: -15, VGG: 22, VEE: -20}
+   ```
+   Capacitors on rails with no known voltage are listed under `not_measured`, never passed silently.
+
+### Composition is measured too
+
+Ty, after round 1: the unmeasured checks "should be checked since they are important to the overall
+flow and readability." They are, in the same tool:
+
+- **Every overlap class**, as one count (above). On Sage that found D2's designator printed over
+  `TPS_PGOOD` (the photo in the journal), wires doubled back over themselves, and a 3V3 symbol sitting
+  directly on R41's pin.
+- **A local label sits *above* its own wire**, so that wire is exempt from `wire/text`. **A global
+  label's text runs away from its anchor in the direction of its angle** (0° right, 180° left), whatever
+  its `justify` says. Getting either wrong invents hits: on Sage, 260 of the first and every 180° global
+  label inside its own IC for the second.
+- **`frame_coverage`**: titled blocks cover 55–80 % of the frame. Sage reads 33 %, 29 % and 38 %, which
+  agrees with Sage's own checker.
+- **`signal_flow`**: a block is drawn after the block that feeds it: to its right on the same row, or
+  on a later row. Direction comes from pin types (output → input, power_out → power_in), carried
+  through jumpers, 0 Ω links and ferrites unchanged, diodes anode → cathode, and FETs source → drain. A
+  rail with no driver anywhere enters at its connector. On Sage's power sheet it found the 3V3
+  regulator drawn to the left of the load switch that feeds it.
+- **`sheet_connections`**: every net that leaves a sheet is in that sheet's `SHEET CONNECTIONS` table.
+  On Sage, `CHG_PG` and `CHG_STAT` were added later and never listed.
+
+**Text drawn on a rotated symbol flips.** KiCad keeps field text upright, so on a symbol turned 180°
+(or mirrored) a field justified *left* is drawn to the *left* of its anchor. On Sage, every estimate
+that ignored this said C6's designator was clear of the part. In fact it was printed across the
+plates, on 24 parts. Account for it in any generator or placer that positions fields.
+
+Also seen and not yet measured: Sage's R8 has its ground pin drawn at the top, so ground points up on
+a divider. That breaks rule 3 of **The standard** (positive up, ground down).
 
 ## Formatting lives in a table, never in the .kicad_sch
 
@@ -527,3 +612,6 @@ It comes with obligations:
 - [ ] Netlist checked pin-for-pin against the design tables
 - [ ] ERC errors zero, every remaining warning explained in the gate doc rather than suppressed
 - [ ] Nothing overlaps; no part reachable only through a label that should have been a wire
+- [ ] `lint_schematic` run before and after, every count in the PR beside ERC, `overlap` at zero in every class. Every remaining item
+      fixed or explained, and its `not_measured` list read rather than assumed clean
+- [ ] Every capacitor rated ≥ 1.5× the voltage across it (2× for X5R/X7R); unknown rails in `karti.yml`

@@ -16,7 +16,7 @@ from .project import ProjectError, load
 
 server = MCPServer(
     name="karti-hw",
-    version="0.2.0",
+    version="0.3.0",
     instructions=(
         "Hardware tools for Karti Labs product repos. Start with project_info, then run_erc / run_drc for "
         "counts by type, and page through individual items with the type filter. Outputs land in <repo>/out/."
@@ -117,6 +117,35 @@ def export_outputs(
 
 
 BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MANUFACTURER_NAME,MANUFACTURER_PART_NUMBER,Datasheet"
+
+
+@server.tool(annotations=READ_ONLY)
+def lint_schematic(
+    repo: str,
+    checks: list[Literal["overlap", "polarity", "wrong_block", "rotation", "frame_coverage", "signal_flow",
+                         "sheet_connections", "missing_value", "missing_rating", "rating_margin"]] | None = None,
+    limit: int = 25,
+) -> dict:
+    """Measure the bench-readability defects ERC cannot see, across every sheet.
+
+    Overlap, as ONE count with `overlap_by_class`, over every class: symbol/symbol, symbol/text,
+    text/text, wire/symbol, wire/text, wire/wire, border/content, border/border, pin/pin, content/frame
+    (power symbols included). Symbols: diodes that don't read left-to-right (cathode-up in a shunt),
+    two-pin parts rotated against their run. Composition: parts in a block whose circuit they don't serve,
+    blocks covering outside 55-80 % of the frame, a block drawn before the block that feeds it, nets that
+    leave a sheet but are missing from its SHEET CONNECTIONS table. Values: C/L/R/F with no visible value,
+    C/L/F with no visible rating, capacitors rated below 1.5x the voltage across them (rail voltages from
+    net names, or `rails:` in karti.yml). Returns counts, up to `limit` items per check, and `not_measured`
+    with reasons. Run before and after a schematic change; put the counts in the PR beside ERC.
+    """
+    from . import schlint
+
+    p = load(repo)
+    if not p.schematic:
+        raise ProjectError("This repo has no schematic")
+    r = schlint.lint(p.schematic, checks)
+    r["items"] = {k: v[:limit] for k, v in r["items"].items()}
+    return r
 
 
 @server.tool(annotations=WRITES_OUT)

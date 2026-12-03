@@ -1,7 +1,7 @@
 {
   "name": "karti",
   "description": "Karti Labs hardware design agent: KiCad tools, lifecycle gates (Concept \u2192 EVT \u2192 DVT \u2192 PVT) and house rules for taking devices from idea to production.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": {
     "name": "Ty Kartiganer",
     "url": "https://karti.co"

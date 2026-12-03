@@ -19,6 +19,10 @@ description: Run and triage KiCad ERC/DRC for a Karti Labs product with the kart
 - `run_drc(repo, section?, severity?, types?, ...)`: sections: `violations`, `unconnected_items`, `schematic_parity`
 - `export_outputs(repo, outputs)`: pdf, bom, netlist, render-top, render-bottom → `<repo>/out/`
 - `list_components(repo, reference_prefix?)`: placed parts with value, footprint, MPN
+- `lint_schematic(repo, checks?, limit)`: the readability defects ERC cannot see. Overlap in every class
+  (symbols, text, wires, borders, pins, frame) as one count; polarity; parts in the wrong block; rotation; frame coverage; signal
+  flow; SHEET CONNECTIONS; missing values and ratings; capacitor voltage margin. Report its counts beside
+  ERC. See `karti-schematic` → *Rules from calibration round 1*
 
 Reports are also saved to `<repo>/out/erc.json` / `drc.json` for scripting.
 
