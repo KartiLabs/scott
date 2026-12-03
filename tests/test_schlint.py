@@ -205,7 +205,12 @@ def main():
     ok = b >= 1 and g == 0
     failed += not ok
     print(f"{'PASS' if ok else 'FAIL'}  {'sheet_connections':17s} net leaves the sheet, not in the table: defect={b} clean={g}")
-    total = len(CASES) + 1
+    # Rail names: VNEG is the EPD's -15 V rail, not a ground; manifest entries win over names
+    rv = {n: schlint.rail_voltage(n, {"VPOS": 15}) for n in ("VNEG", "GND", "AGND", "3V3", "VPOS_IN", "-20V")}
+    ok = rv == {"VNEG": None, "GND": 0.0, "AGND": 0.0, "3V3": 3.3, "VPOS_IN": 15.0, "-20V": -20.0}
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  {'rail_voltage':17s} names and rails: map: {rv}")
+    total = len(CASES) + 2
     print(f"\n{total - failed}/{total} passed")
     return 1 if failed else 0
 
