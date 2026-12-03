@@ -22,6 +22,9 @@ LIB = """
     (symbol "T:D" (symbol "D_0_1" (polyline (pts (xy -1.27 1.27) (xy -1.27 -1.27) (xy 1.27 0) (xy -1.27 1.27))))
       (symbol "D_1_1" (pin passive line (at -3.81 0 0) (length 2.54) (name "A") (number "2"))
                       (pin passive line (at 3.81 0 180) (length 2.54) (name "K") (number "1"))))
+    (symbol "T:REG" (symbol "REG_0_1" (rectangle (start -5.08 -2.54) (end 5.08 2.54)))
+      (symbol "REG_1_1" (pin power_in line (at -7.62 0 0) (length 2.54) (name "VIN") (number "1"))
+                        (pin power_out line (at 7.62 0 180) (length 2.54) (name "VOUT") (number "2"))))
     (symbol "T:GND" (power) (symbol "GND_0_1" (polyline (pts (xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27))))
       (symbol "GND_1_1" (pin power_in line (at 0 0 270) (length 0) (name "GND") (number "1"))))
   )
@@ -42,10 +45,10 @@ def wire(x0, y0, x1, y1):
     return f"\n  (wire (pts (xy {x0} {y0}) (xy {x1} {y1})))"
 
 
-def sheet(body: str) -> Path:
+def sheet(body: str, paper: str = "A4") -> Path:
     d = Path(tempfile.mkdtemp())
     p = d / "t.kicad_sch"
-    p.write_text(f"(kicad_sch (version 20250114) (generator test)\n{LIB}\n{body}\n)\n")
+    p.write_text(f"(kicad_sch (version 20250114) (generator test) (paper \"{paper}\")\n{LIB}\n{body}\n)\n")
     return p
 
 
@@ -59,6 +62,14 @@ def counts(body: str, **nets) -> dict:
     rails = {"GND"}
     out = {}
     sh = sheets[0]
+    for x in sh.symbols:
+        for pin in x.pins:
+            pin.net_full = pin.net
+    out["text_on_text"] = len(schlint.check_text_on_text(sh))
+    out["wire_through_text"] = len(schlint.check_wire_through_text(sh))
+    out["frame_coverage"] = len(schlint.check_frame_coverage(sh))
+    out["signal_flow"] = len(schlint.check_signal_flow(sh, rails))
+    out["rating_margin"] = len(schlint.check_rating_margin(sh, {}))
     out["text_on_body"] = len(schlint.check_text_on_body(sh))
     out["polarity"] = len(schlint.check_polarity(sh, rails))
     out["power_collisions"] = len(schlint.check_power_collisions(sh))
@@ -111,6 +122,58 @@ case("value hidden from the drawing", "missing_value",
      sym("T:C", "C2", "22u/25V", 50, 50, val=False), sym("T:C", "C2", "22u/25V", 50, 50))
 
 
+def block(title, x0, y0, x1, y1):
+    return (f"\n  (rectangle (start {x0} {y0}) (end {x1} {y1}))"
+            f'\n  (text "{title}" (at {x0 + 2} {y0 + 4} 0) (effects (font (size 1.6 1.6)) (justify left bottom)))')
+
+
+def label(name, x, y, angle=0):
+    return f'\n  (label "{name}" (at {x} {y} {angle}) (effects (font (size 1.27 1.27)) (justify left bottom)))'
+
+
+# Sage D2: a designator printed over a net label (the TPS_PGOOD photo in the journal)
+case("designator over a net label", "text_on_text",
+     sym("T:R", "R1", "10k", 50, 50, ref_at=(52.54, 48.73)) + label("TPS_PGOOD", 52, 50.2),
+     sym("T:R", "R1", "10k", 50, 50, ref_at=(52.54, 48.73)) + label("TPS_PGOOD", 52, 40))
+# Ty: "net labels are overlapping traces"
+case("wire through a net label", "wire_through_text",
+     label("SDA", 40, 50) + wire(40, 50, 60, 50) + wire(42, 45, 42, 55),
+     label("SDA", 40, 50) + wire(40, 50, 60, 50) + wire(30, 45, 30, 55))
+# R3: blocks must cover 55-80 % of the frame (A4 = 297 x 210)
+case("blocks cover too little of the frame", "frame_coverage",
+     block("POWER", 20, 20, 80, 80) + sym("T:R", "R1", "10k", 50, 50),
+     block("POWER", 15, 15, 150, 195) + block("MCU", 155, 15, 285, 195) + sym("T:R", "R1", "10k", 50, 50))
+# R4: the regulator's load drawn to the LEFT of the regulator on the same row
+case("block drawn before the block feeding it", "signal_flow",
+     block("LOAD", 20, 20, 90, 80) + block("REGULATOR", 120, 20, 190, 80)
+     + sym("T:REG", "U1", "LDO", 150, 50) + sym("T:REG", "U2", "LDO", 50, 50),
+     block("REGULATOR", 20, 20, 90, 80) + block("LOAD", 120, 20, 190, 80)
+     + sym("T:REG", "U1", "LDO", 50, 50) + sym("T:REG", "U2", "LDO", 150, 50),
+     bad_nets={"U1.1": "VIN", "U1.2": "3V3", "U2.1": "3V3", "U2.2": "1V8"},
+     good_nets={"U1.1": "VIN", "U1.2": "3V3", "U2.1": "3V3", "U2.2": "1V8"})
+# House derating: >= 1.5x the voltage across a capacitor
+case("capacitor rated too close to its rail", "rating_margin",
+     sym("T:C", "C1", "10u/6.3V", 50, 50), sym("T:C", "C1", "10u/10V", 50, 50),
+     bad_nets={"C1.1": "5V", "C1.2": "GND"}, good_nets={"C1.1": "5V", "C1.2": "GND"})
+
+
+def sheet_connections_case():
+    """A net that leaves the sheet must be listed in its SHEET CONNECTIONS table."""
+    def run(listed):
+        a = sheet(block("POWER", 20, 20, 120, 80) + sym("T:R", "R1", "10k", 50, 50)
+                  + block("SHEET CONNECTIONS", 150, 20, 250, 80)
+                  + "".join(f'\n  (text "{n}   \u2192 mcu" (at 155 {30 + i * 5} 0) (effects (font (size 1.27 1.27)) (justify left)))'
+                            for i, n in enumerate(listed)))
+        b = sheet(sym("T:R", "R2", "10k", 50, 50))
+        sa, sb = schlint.load_sheet(a, "power"), schlint.load_sheet(b, "mcu")
+        for sh_, ref in ((sa, "R1"), (sb, "R2")):
+            for x in sh_.symbols:
+                for p_ in x.pins:
+                    p_.net = p_.net_full = {"1": "CHG_PG", "2": "GND"}[p_.number]
+        return len([i for i in schlint.check_sheet_connections([sa, sb]) if i["sheet"] == "power"])
+    return run([]), run(["CHG_PG", "GND"])
+
+
 def main():
     failed = 0
     for name, check, bad, good, bn, gn in CASES:
@@ -118,7 +181,12 @@ def main():
         ok = b >= 1 and g == 0
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {check:17s} {name}: defect={b} clean={g}")
-    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
+    b, g = sheet_connections_case()
+    ok = b >= 1 and g == 0
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  {'sheet_connections':17s} net leaves the sheet, not in the table: defect={b} clean={g}")
+    total = len(CASES) + 1
+    print(f"\n{total - failed}/{total} passed")
     return 1 if failed else 0
 
 

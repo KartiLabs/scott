@@ -122,18 +122,21 @@ BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MANUFACTURER_NAME,MANUFACTUR
 @server.tool(annotations=READ_ONLY)
 def lint_schematic(
     repo: str,
-    checks: list[Literal["text_on_body", "polarity", "power_collisions", "wrong_block", "rotation",
-                         "missing_value", "missing_rating"]] | None = None,
+    checks: list[Literal["text_on_body", "text_on_text", "wire_through_text", "power_collisions", "polarity",
+                         "wrong_block", "rotation", "frame_coverage", "signal_flow", "sheet_connections",
+                         "missing_value", "missing_rating", "rating_margin"]] | None = None,
     limit: int = 25,
 ) -> dict:
     """Measure the bench-readability defects ERC cannot see, across every sheet.
 
-    Checks: text printed across a symbol body; diodes/LEDs whose direction doesn't read left-to-right
-    (or cathode-up in a shunt); power symbols drawn into wires, block borders, parts or notes; parts
-    inside a titled block that share no signal net with it; two-pin parts rotated against their run;
-    C/L/R/F with no visible value, and C/L/F with no visible rating. Returns counts per check, up to
-    `limit` items per check, and the list of things it does NOT measure. Use it before and after a
-    schematic change and put the counts in the PR, the same as ERC.
+    Text: printed across a symbol body, over other text, or with a wire through it. Symbols: power
+    symbols drawn into wires/borders/parts, diodes that don't read left-to-right (cathode-up in a shunt),
+    two-pin parts rotated against their run. Composition: parts in a block whose circuit they don't serve,
+    blocks covering outside 55-80 % of the frame, a block drawn before the block that feeds it, nets that
+    leave a sheet but are missing from its SHEET CONNECTIONS table. Values: C/L/R/F with no visible value,
+    C/L/F with no visible rating, capacitors rated below 1.5x the voltage across them (rail voltages from
+    net names, or `rails:` in karti.yml). Returns counts, up to `limit` items per check, and `not_measured`
+    with reasons. Run before and after a schematic change; put the counts in the PR beside ERC.
     """
     from . import schlint
 

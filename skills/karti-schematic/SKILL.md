@@ -324,6 +324,35 @@ the agent's evidence mentioned. Each one is now a rule, and each is measured by 
    - Every C also shows a voltage rating, and every L and F a current rating: `C21 / 100nF / 50V`.
    - A rating kept in a hidden field doesn't count. Sage's imported C2 carried `CAPACITANCE 22uF` and
      `VOLTAGE RATING 25V`, both hidden, and Ty read it as "no value".
+6. **A capacitor is rated for its rail, with margin** (`rating_margin`). The rating is at least
+   **1.5×** the voltage across the part. Aim for **2×** on class-II ceramics (X5R, X7R): they lose much
+   of their capacitance under DC bias, so a 6.3 V part on a 5 V rail is both under-margined and
+   under-valued. The check reads the voltage from net names (`3V3`, `1V8`, `+12V`, `-20V`, `VBUS`,
+   `VBATT`). Rails it can't read go in `karti.yml`:
+   ```yaml
+   rails: {VPOS: 15, VNEG: -15, VGG: 22, VEE: -20}
+   ```
+   Capacitors on rails with no known voltage are listed under `not_measured`, never passed silently.
+
+### Composition is measured too
+
+Ty, after round 1: the unmeasured checks "should be checked since they are important to the overall
+flow and readability." They are, in the same tool:
+
+- **`text_on_text`**: two pieces of text over each other: designators, values, labels, notes, power
+  symbol names. On Sage it found D2's designator printed over `TPS_PGOOD`, the photo in the journal.
+- **`wire_through_text`**: a wire drawn through a label, designator, value or note. A local label sits
+  *above* its own wire, so that wire is exempt. Sizing labels from their anchor instead invented 260
+  hits on Sage.
+- **`frame_coverage`**: titled blocks cover 55–80 % of the frame. Sage reads 33 %, 29 % and 38 %, which
+  agrees with Sage's own checker.
+- **`signal_flow`**: a block is drawn after the block that feeds it: to its right on the same row, or
+  on a later row. Direction comes from pin types (output → input, power_out → power_in), carried
+  through jumpers, 0 Ω links and ferrites unchanged, diodes anode → cathode, and FETs source → drain. A
+  rail with no driver anywhere enters at its connector. On Sage's power sheet it found the 3V3
+  regulator drawn to the left of the load switch that feeds it.
+- **`sheet_connections`**: every net that leaves a sheet is in that sheet's `SHEET CONNECTIONS` table.
+  On Sage, `CHG_PG` and `CHG_STAT` were added later and never listed.
 
 **Text drawn on a rotated symbol flips.** KiCad keeps field text upright, so on a symbol turned 180°
 (or mirrored) a field justified *left* is drawn to the *left* of its anchor. On Sage, every estimate
@@ -569,6 +598,6 @@ It comes with obligations:
 - [ ] Netlist checked pin-for-pin against the design tables
 - [ ] ERC errors zero, every remaining warning explained in the gate doc rather than suppressed
 - [ ] Nothing overlaps; no part reachable only through a label that should have been a wire
-- [ ] `lint_schematic` run before and after, counts in the PR: `text_on_body`, `polarity`,
-      `power_collisions`, `wrong_block`, `rotation`, `missing_value`, `missing_rating`. Every
-      remaining item fixed or explained, and its "not measured" list read rather than assumed clean
+- [ ] `lint_schematic` run before and after, all 13 counts in the PR beside ERC. Every remaining item
+      fixed or explained, and its `not_measured` list read rather than assumed clean
+- [ ] Every capacitor rated ≥ 1.5× the voltage across it (2× for X5R/X7R); unknown rails in `karti.yml`
