@@ -228,6 +228,69 @@ nobody measures is a style rule the generator quietly ignores.
   it, so nothing does. A ratchet cannot rot, it is green the day it lands, and every improvement is
   locked in instead of being given back the next time someone touches the generator.
 
+## Nothing overlaps anything, and overlap is ONE measurement
+
+Ty's standing rule: *"there shouldn't be overlap on any of the sheets between components,
+nets, labels, wires/traces, notes, designators, ohms/capacitance/inductance values, etc. the
+overlap is what is killing the cleanliness of the schematic."*
+
+**Measure it as one thing.** Sage measured overlap in three separate places that each knew about
+two kinds of object — symbol/symbol in one, text/text and wire/text in another, block/block in a
+third — and the three added up to 13. One pass over one registry of everything drawn scored the
+same sheets at **77**. The drawing had not changed; four of the seven classes had nobody looking at
+them. Enumerate the classes explicitly, in one tuple, so a class nobody measures is obvious from
+reading the list rather than from reading the code:
+
+`symbol/symbol · symbol/text · text/text · wire/symbol · wire/text · wire/wire · border/content`
+
+The class that is always missing is **text on a symbol body** — a value or pin name printed across
+the part it belongs to. It is the defect a reviewer notices first and the one no tool catches,
+because text-vs-text and symbol-vs-symbol both miss it.
+
+- **Wire-on-wire is the only overlap that can be legitimate**, and only as a *crossing*. Two nets
+  meeting at a point is ordinary drawing and KiCad does not join them. A shared **span** is the same
+  copper drawn twice: it hides which net a segment belongs to, and on Sage it left a 2.54 mm stub
+  poking out of a power symbol that read, correctly, as a broken connection to the person looking at
+  it. Count spans, ignore crossings, and drop a segment already covered by one on the same net and
+  line — in both directions, or the case where the longer one is drawn second survives.
+- **Test what gets drawn, not the glyph.** A power symbol's free-space test covered its 3.4 mm
+  graphic and not the rail name beside it; `VPOS_PANEL` is 9 mm, so the name landed on the part next
+  door while the test called the spot clear. Whatever a placer reserves must be the full inked
+  extent, text included. This is the schematic twin of *courtyards, not pads*.
+- **Inset only where a connection needs it.** A wire has to reach a pin on the body edge, so
+  wire/symbol is tested against an inset body. Nothing else is: two symbols never connect by
+  touching, and insetting both ends made a sheet with two real collisions report zero.
+- **A border is a line, not an area.** Content sits inside a block border or outside it, never
+  across it. When you grow a box to enclose its contents, only count items whose *centre* is already
+  inside, or a neighbour's label drags the border across the gap between blocks. Growing boxes can
+  push them into each other — price that trade in the report rather than hiding it.
+
+## Straight beats staggered
+
+*"I see that you staggered pretty much everything, grounds, nets when they are connected to the same
+part. It is actually easier to read some of those things when they aren't staggered."*
+
+A placer that searches outward one symbol at a time **cannot** produce a straight line: whichever
+sibling goes first takes the shallow slot and every later one steps past it. Nothing was in the way;
+they were staggered by the order of the search.
+
+**Align by default and make stepping out earn its place.** Siblings on the same part, net and
+direction try the depth their group already settled on *before* searching. Then report every symbol
+that could not sit level with its group — "only when something is genuinely in the way" is a claim,
+and a claim in a skill is worth nothing unless the run prints the exceptions.
+
+The same reasoning applies to anything placed by repeated independent search: decoupling combs, test
+point rows, label columns. Regularity is not a tie-breaker, it is the property that makes repetition
+readable.
+
+## Parts may be rotated
+
+A symbol does not have to be drawn vertical. Rotate it when horizontal reads better — a series part
+in a horizontal run, a connector whose pins face the block it feeds, a two-pin discrete lying along
+the rail it sits on. A generator that only ever emits one orientation will produce elbows and long
+stubs to reach pins that a 90° rotation would have put next to each other, and those elbows are
+where wire/symbol and wire/text collisions come from.
+
 ## Formatting lives in a table, never in the .kicad_sch
 
 **A generated drawing and a hand-formatted drawing cannot both be the source.** This is the single
@@ -449,6 +512,10 @@ It comes with obligations:
 - [ ] Acceptance test above, on each sheet
 - [ ] Every block titled, titles unique; blocks fill 55–80 % of the frame with even whitespace
 - [ ] No two stacked labels closer than 3.81 mm; no internal net prefixes on the drawing
+- [ ] Overlap measured as ONE number over all seven classes, text-on-symbol-body included
+- [ ] Wire crossings allowed; no two wires share a span; no wire drawn twice
+- [ ] Power symbols on one part level with each other, every exception printed
+- [ ] Parts rotated where horizontal reads better, not vertical by default
 - [ ] Any hand formatting lives in a table the generator reads, not inside the `.kicad_sch`
 - [ ] No large IC with discretes crowded against its pins; bulk decoupling drawn as a comb
 - [ ] No "did not fit" bank anywhere on the drawing
