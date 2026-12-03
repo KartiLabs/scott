@@ -1,0 +1,67 @@
+name: hardware
+
+# TEMPLATE - copy to <repo>/.github/workflows/hardware.yml and set SCH/PCB below.
+
+# Runs KiCad's own checks and builds review outputs on every push.
+#
+# DRC is report-only during Concept/EVT layout; tighten to blocking at the DVT gate. The
+# SCHEMATIC gates are blocking now, because ERC's error count does not catch what has gone
+# wrong here: every short this project has produced was either invisible to ERC or graded a
+# warning under a summary reading zero errors. tools/check_gates.py is what fails the build.
+on:
+  push:
+    paths: ["hardware/**", ".github/workflows/hardware.yml"]
+  pull_request:
+    paths: ["hardware/**"]
+  workflow_dispatch:
+
+jobs:
+  kicad:
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0.8          # match the desktop version
+      options: --user root
+    env:
+      SCH: hardware/<PROJECT>.kicad_sch
+      PCB: hardware/<PROJECT>.kicad_pcb
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ERC
+        run: |
+          mkdir -p out
+          kicad-cli sch erc --format json --severity-all -o out/erc.json "$SCH"
+          kicad-cli sch erc --format report --severity-all -o out/erc.rpt "$SCH"
+
+      - name: DRC
+        run: |
+          kicad-cli pcb drc --format json --severity-all --schematic-parity -o out/drc.json "$PCB"
+          kicad-cli pcb drc --format report --severity-all --schematic-parity -o out/drc.rpt "$PCB"
+
+      - name: Schematic PDF and BOM
+        run: |
+          kicad-cli sch export pdf -o out/schematic.pdf "$SCH"
+          kicad-cli sch export bom -o out/bom.csv \
+            --fields 'Reference,Value,Footprint,${QUANTITY},MANUFACTURER_NAME,MANUFACTURER_PART_NUMBER' \
+            --group-by Value,Footprint "$SCH"
+
+      - name: Board renders
+        continue-on-error: true   # 3D render needs OpenGL; best-effort in CI
+        run: |
+          kicad-cli pcb render --side top    --width 1600 --height 1000 --quality basic -o out/render-top.png    "$PCB"
+          kicad-cli pcb render --side bottom --width 1600 --height 1000 --quality basic -o out/render-bottom.png "$PCB"
+
+      - name: Schematic gates
+        run: |
+          kicad-cli sch export netlist -o out/sage.net "$SCH"
+          python3 -I tools/check_gates.py out/erc.json out/sage.net
+
+      - name: Summary
+        if: always()
+        run: python3 tools/check_summary.py out/erc.json out/drc.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sage-hardware-${{ github.sha }}
+          path: out/

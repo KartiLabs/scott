@@ -62,6 +62,35 @@ both unassemblable, both caught by eye on a render, neither by any tool.
 - **Look at a render or plot before calling a layout done.** Both placement defects above were obvious in
   one picture and invisible in every numeric check.
 
+**Parts the user has to touch**
+
+A footprint models copper, courtyard and height. It models **nothing** about how a part is used. For
+every part a person touches, check these against the *drawing*, never against the land pattern:
+
+- **Actuation axis.** `SW_SPST_TL3342.kicad_mod`'s F.Fab is symmetric in both axes. The part is
+  top-actuated; nothing in the file says so, and nothing in KiCad ever will. Three Sage controls were
+  placed facing into the enclosure and every check passed.
+- **Reach.** A side-mounted part must protrude past the board edge far enough to meet the wall, and not
+  so far that it stands proud of the outer surface. Both limits, both checked. `check_fit.py` prints
+  `J3: bottom edge, face +1.07 mm past the outline, 0.93 mm behind the enclosure face` — that is what a
+  checked edge-mount looks like.
+- **Pads in, body out.** The pads stay inside the outline; the body hangs off it. A connector drawing
+  that carries a **"PCB Edge"** datum on its recommended layout is telling you exactly this.
+- **Switch position vs contact.** Which end of a slider closes which contact is not in the symbol, the
+  footprint, or usually the datasheet drawing. If you cannot establish it, **do not print it on the
+  silkscreen.** A ship switch labelled backwards ships every unit dead. Mark it as a one-meter check at
+  bring-up and leave the silk off.
+
+**Unplated holes are not pads, and most checkers only look at pads**
+
+Compare every **NPTH** in a land pattern against every pad, in both your own checks and the fab rules.
+Two of Sage's parts put a part's own locating peg or mounting hole 0.175–0.194 mm from that part's own
+ground pads — the manufacturer's pattern in both cases, so unfixable by moving anything, and worth one
+question to the fab rather than two. House hole-clearance rules are usually written for *plated* holes;
+say which you mean. The USB-C instance sat in the board for two revisions because the footprint checker
+compared pads to pads; the switch instance was caught in the hour the part was chosen, by the same
+checker after one afternoon's work.
+
 **Panel & fiducials**
 - Ask JLC/PCBWay to panelize for small boards, or panelize in KiCad with rails and mouse bites.
 - 3 global fiducials (1 mm copper, 2 mm mask opening) on the panel or board; local fiducials near fine-pitch parts.
@@ -73,9 +102,23 @@ both unassemblable, both caught by eye on a render, neither by any tool.
 - Programming/debug header or pogo pads (ESP32: UART TX/RX, EN, IO0, 3V3, GND) reachable with the
   enclosure partly assembled.
 - Current-measurement option on the main rail (0 Ω or jumper) for battery-life testing.
+- **Give every test point and jumper a FOOTPRINT in the schematic.** Obvious until it bites: a
+  test point with an empty footprint field cannot be placed, and a board generator stops on the
+  first one. On Sage that is why the layout still carried the imported placement and why its
+  schematic-parity count was 154 — not a layout problem at all, 61 missing footprint fields.
+  `TestPoint:TestPoint_Pad_D1.5mm` meets the >= 1.0 mm rule below; a rail jumper is an 0603.
 - **At EVT, over-provision test points and jumpers deliberately.** They are nearly free at fab and they
   decide whether a bring-up surprise costs an afternoon or a board spin. Assume you will need to change
   filtering, terminations and bias networks on the bench.
+- **Over-provision against a written rule, not by instinct.** "Add test points everywhere" produced six
+  on Sage that were duplicates of a net already probed, or sat on a static level reachable at the part's
+  own pad — and Ty, who had asked for the test points, was the one who noticed. Write the rule at the
+  head of the table so the next one added has a test to pass: *a test point earns its place if the net
+  is not already probed and the pad is not reachable at the part.* A rule in the source gets applied;
+  a preference in a conversation gets forgotten and then over-applied.
+- **An open-collector or open-drain output needs a pull-up to be a signal at all.** Sage's charger PG
+  output ran to a single test point with no pull-up — a probe pad that can only ever float or sit low.
+  When you add a test point to a status output, check what pulls it the other way.
 - **Confirm in the netlist that each jumper is genuinely in series** — a 0R with both ends on the same net
   draws identically, passes every check, and interrupts nothing when lifted. Same for a test point that
   sits on a different net from the one its label claims. See `karti-schematic`.
