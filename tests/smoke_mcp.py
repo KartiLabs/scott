@@ -27,6 +27,7 @@ async def main(repo: str) -> int:
                 ("run_erc", {"repo": repo, "severity": "error", "limit": 3}),
                 ("run_drc", {"repo": repo, "section": "unconnected_items", "limit": 2}),
                 ("list_components", {"repo": repo, "reference_prefix": "U"}),
+                ("lint_schematic", {"repo": repo, "limit": 2}),
                 ("export_outputs", {"repo": repo, "outputs": ["pdf", "bom"]}),
                 ("project_info", {"repo": "/definitely/not/a/repo"}),  # must fail cleanly
             ]

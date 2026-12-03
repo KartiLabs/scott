@@ -60,6 +60,7 @@ working copy.
 | `run_drc` | Run DRC with schematic parity; counts plus items (filterable) |
 | `export_outputs` | Schematic PDF, BOM CSV, netlist, board renders into `<repo>/out/` |
 | `list_components` | Every placed part: reference, value, footprint and fields |
+| `lint_schematic` | Bench-readability defects ERC cannot see: text on bodies, polarity, power-symbol collisions, wrong block, rotation, missing values and ratings |
 | `fusion_status` / `fusion_parameters` / `fusion_set_parameters` | Talk to Fusion through the KartiFusion add-in |
 | `fusion_run` | Run Python inside Fusion to build or edit geometry |
 | `fusion_export` / `fusion_screenshot` | STEP / 3MF / STL / F3D into `<repo>/mechanical/export/`; viewport images |

@@ -12,7 +12,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap, and
 
 | Piece | What it does |
 |---|---|
-| `karti-hw` MCP server | KiCad: `project_info`, `run_erc`, `run_drc`, `export_outputs`, `list_components` · Fusion: `fusion_status`, `fusion_parameters`, `fusion_set_parameters`, `fusion_run`, `fusion_export`, `fusion_screenshot` |
+| `karti-hw` MCP server | KiCad: `project_info`, `run_erc`, `run_drc`, `lint_schematic`, `export_outputs`, `list_components` · Fusion: `fusion_status`, `fusion_parameters`, `fusion_set_parameters`, `fusion_run`, `fusion_export`, `fusion_screenshot` |
 | `KartiFusion` Fusion add-in | Local, token-protected bridge the Fusion tools talk to (`fusion/KartiFusion`) |
 | `karti-lifecycle` skill | The gate process, repo layout, and rules of engagement (branch → PR, Ty approves gates, public/private data) |
 | `karti-mechanical` skill | Fusion workflow, required export set per process, tolerance policy, DFM/DFA checks |
@@ -50,6 +50,8 @@ The first time the tools start, they create their own Python environment in `~/.
 ```bash
 # end-to-end test over stdio, the same way Claude Code talks to the server
 ~/.cache/karti/hw-venv/bin/python tests/smoke_mcp.py ~/Documents/personal-repos/sage
+# schematic lint: every check proved in both directions (no KiCad needed)
+~/.cache/karti/hw-venv/bin/python tests/test_schlint.py
 # Fusion: needs Fusion open with KartiFusion running; works in a new scratch document
 ~/.cache/karti/hw-venv/bin/python tests/smoke_fusion.py /tmp/fusion-test
 ```

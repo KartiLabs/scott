@@ -1,0 +1,126 @@
+"""Prove every schematic-lint check in both directions: it fires on a planted defect, and stays quiet
+on the clean version of the same drawing. No KiCad needed; nets for wrong_block are set by hand.
+
+Usage: python tests/test_schlint.py      (exit 0 = all pass)
+"""
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+from karti_hw import schlint  # noqa: E402
+
+LIB = """
+  (lib_symbols
+    (symbol "T:R" (symbol "R_0_1" (rectangle (start -1.016 -2.54) (end 1.016 2.54)))
+      (symbol "R_1_1" (pin passive line (at 0 3.81 270) (length 1.27) (name "~") (number "1"))
+                      (pin passive line (at 0 -3.81 90) (length 1.27) (name "~") (number "2"))))
+    (symbol "T:C" (symbol "C_0_1" (polyline (pts (xy -2.032 -0.762) (xy 2.032 -0.762)))
+                                  (polyline (pts (xy -2.032 0.762) (xy 2.032 0.762))))
+      (symbol "C_1_1" (pin passive line (at 0 3.81 270) (length 2.794) (name "~") (number "1"))
+                      (pin passive line (at 0 -3.81 90) (length 2.794) (name "~") (number "2"))))
+    (symbol "T:D" (symbol "D_0_1" (polyline (pts (xy -1.27 1.27) (xy -1.27 -1.27) (xy 1.27 0) (xy -1.27 1.27))))
+      (symbol "D_1_1" (pin passive line (at -3.81 0 0) (length 2.54) (name "A") (number "2"))
+                      (pin passive line (at 3.81 0 180) (length 2.54) (name "K") (number "1"))))
+    (symbol "T:GND" (power) (symbol "GND_0_1" (polyline (pts (xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27))))
+      (symbol "GND_1_1" (pin power_in line (at 0 0 270) (length 0) (name "GND") (number "1"))))
+  )
+"""
+
+
+def sym(lib, ref, value, x, y, angle=0, ref_at=None, ref_just="left", val=True):
+    rx, ry = ref_at or (x + 2.54, y - 1.27)
+    hide_v = "" if val else "(hide yes)"
+    return f"""
+  (symbol (lib_id "{lib}") (at {x} {y} {angle}) (unit 1)
+    (property "Reference" "{ref}" (at {rx} {ry} 0) (effects (font (size 1.27 1.27)) (justify {ref_just})))
+    (property "Value" "{value}" (at {x + 2.54} {y + 1.27} 0) {hide_v} (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Footprint" "" (at {x} {y} 0) (hide yes) (effects (font (size 1.27 1.27)))))"""
+
+
+def wire(x0, y0, x1, y1):
+    return f"\n  (wire (pts (xy {x0} {y0}) (xy {x1} {y1})))"
+
+
+def sheet(body: str) -> Path:
+    d = Path(tempfile.mkdtemp())
+    p = d / "t.kicad_sch"
+    p.write_text(f"(kicad_sch (version 20250114) (generator test)\n{LIB}\n{body}\n)\n")
+    return p
+
+
+def counts(body: str, **nets) -> dict:
+    p = sheet(body)
+    sheets = schlint.load_design(p)
+    for sh in sheets:
+        for s in sh.symbols:
+            for pin in s.pins:
+                pin.net = nets.get(f"{s.ref}.{pin.number}", "")
+    rails = {"GND"}
+    out = {}
+    sh = sheets[0]
+    out["text_on_body"] = len(schlint.check_text_on_body(sh))
+    out["polarity"] = len(schlint.check_polarity(sh, rails))
+    out["power_collisions"] = len(schlint.check_power_collisions(sh))
+    out["wrong_block"] = len(schlint.check_wrong_block(sh, rails))
+    out["rotation"] = len(schlint.check_rotation(sh))
+    mv, mr = schlint.check_values(sh)
+    out["missing_value"], out["missing_rating"] = len(mv), len(mr)
+    return out
+
+
+CASES = []
+
+
+def case(name, check, bad, good, bad_nets=None, good_nets=None):
+    CASES.append((name, check, bad, good, bad_nets or {}, good_nets or {}))
+
+
+# Sage C6: capacitor turned 180, Reference justified left. KiCad draws it flipped, across the plates.
+case("text across plates (180-degree cap)", "text_on_body",
+     sym("T:C", "C6", "10u/10V", 50, 50, 180, ref_at=(53.3, 48.7)),
+     sym("T:C", "C6", "10u/10V", 50, 50, 0, ref_at=(53.3, 48.7)))
+# A diode drawn with the anode on the right
+case("diode right-to-left", "polarity",
+     sym("T:D", "D1", "B5819W", 50, 50, 180),
+     sym("T:D", "D1", "B5819W", 50, 50, 0))
+# Sage #PWR01: a wire runs on past the GND pin, through the symbol
+case("wire through a GND symbol", "power_collisions",
+     sym("T:GND", "#PWR1", "GND", 50, 50) + wire(50, 45, 50, 53),
+     sym("T:GND", "#PWR1", "GND", 50, 50) + wire(50, 45, 50, 50))
+# Sage L-001: a GND symbol hanging across a block border
+case("GND symbol across a block border", "power_collisions",
+     sym("T:GND", "#PWR1", "GND", 50, 59) + "\n  (rectangle (start 30 30) (end 70 60))",
+     sym("T:GND", "#PWR1", "GND", 50, 55) + "\n  (rectangle (start 30 30) (end 70 60))")
+# Sage R8: the battery-sense resistor drawn inside USB-C INPUT
+BLOCK = ('\n  (rectangle (start 20 20) (end 120 80))'
+         '\n  (text "USB-C INPUT" (at 22 24 0) (effects (font (size 1.6 1.6)) (justify left bottom)))')
+case("part in the wrong block", "wrong_block",
+     BLOCK + sym("T:R", "R22", "5k1", 40, 50) + sym("T:R", "R23", "5k1", 60, 50) + sym("T:R", "R8", "1M", 90, 50),
+     BLOCK + sym("T:R", "R22", "5k1", 40, 50) + sym("T:R", "R23", "5k1", 60, 50) + sym("T:R", "R8", "1M", 90, 50),
+     bad_nets={"R22.1": "CC1", "R22.2": "GND", "R23.1": "CC1", "R23.2": "GND", "R8.1": "ADC_BATT", "R8.2": "GND"},
+     good_nets={"R22.1": "CC1", "R22.2": "GND", "R23.1": "CC1", "R23.2": "GND", "R8.1": "CC1", "R8.2": "GND"})
+# L-004: a resistor drawn vertical in a horizontal run
+case("vertical part in a horizontal run", "rotation",
+     sym("T:R", "R1", "10k", 50, 50) + wire(40, 46.19, 50, 46.19) + wire(50, 53.81, 60, 53.81),
+     sym("T:R", "R1", "10k", 50, 50, 90) + wire(40, 50, 46.19, 50) + wire(53.81, 50, 60, 50))
+# L-005: no voltage rating on a capacitor, and a value hidden from the drawing (Sage import C2)
+case("capacitor without a voltage rating", "missing_rating",
+     sym("T:C", "C3", "100n", 50, 50), sym("T:C", "C3", "100n/16V", 50, 50))
+case("value hidden from the drawing", "missing_value",
+     sym("T:C", "C2", "22u/25V", 50, 50, val=False), sym("T:C", "C2", "22u/25V", 50, 50))
+
+
+def main():
+    failed = 0
+    for name, check, bad, good, bn, gn in CASES:
+        b, g = counts(bad, **bn)[check], counts(good, **gn)[check]
+        ok = b >= 1 and g == 0
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {check:17s} {name}: defect={b} clean={g}")
+    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

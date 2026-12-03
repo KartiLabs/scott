@@ -16,7 +16,7 @@ from .project import ProjectError, load
 
 server = MCPServer(
     name="karti-hw",
-    version="0.2.0",
+    version="0.3.0",
     instructions=(
         "Hardware tools for Karti Labs product repos. Start with project_info, then run_erc / run_drc for "
         "counts by type, and page through individual items with the type filter. Outputs land in <repo>/out/."
@@ -117,6 +117,32 @@ def export_outputs(
 
 
 BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MANUFACTURER_NAME,MANUFACTURER_PART_NUMBER,Datasheet"
+
+
+@server.tool(annotations=READ_ONLY)
+def lint_schematic(
+    repo: str,
+    checks: list[Literal["text_on_body", "polarity", "power_collisions", "wrong_block", "rotation",
+                         "missing_value", "missing_rating"]] | None = None,
+    limit: int = 25,
+) -> dict:
+    """Measure the bench-readability defects ERC cannot see, across every sheet.
+
+    Checks: text printed across a symbol body; diodes/LEDs whose direction doesn't read left-to-right
+    (or cathode-up in a shunt); power symbols drawn into wires, block borders, parts or notes; parts
+    inside a titled block that share no signal net with it; two-pin parts rotated against their run;
+    C/L/R/F with no visible value, and C/L/F with no visible rating. Returns counts per check, up to
+    `limit` items per check, and the list of things it does NOT measure. Use it before and after a
+    schematic change and put the counts in the PR, the same as ERC.
+    """
+    from . import schlint
+
+    p = load(repo)
+    if not p.schematic:
+        raise ProjectError("This repo has no schematic")
+    r = schlint.lint(p.schematic, checks)
+    r["items"] = {k: v[:limit] for k, v in r["items"].items()}
+    return r
 
 
 @server.tool(annotations=WRITES_OUT)

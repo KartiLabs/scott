@@ -291,6 +291,48 @@ the rail it sits on. A generator that only ever emits one orientation will produ
 stubs to reach pins that a 90° rotation would have put next to each other, and those elbows are
 where wire/symbol and wire/text collisions come from.
 
+## Rules from calibration round 1
+
+In calibration round 1 (KartiLabs/scott-training, `calibration/lessons.md`), Ty graded six Sage
+snapshots blind against the agent. The grades agreed, but Ty's notes named five defects that none of
+the agent's evidence mentioned. Each one is now a rule, and each is measured by `lint_schematic`
+(karti-hw). Run it before and after every schematic change, and put the counts in the PR next to ERC.
+
+1. **Power symbols get clearance in the direction they draw** (L-001, `power_collisions`). A GND symbol
+   draws downward and a rail symbol draws upward. Nothing may sit in that space: no wire running on
+   past the pin, no block border, no part, no note. On Sage, 20 power symbols were drawn into a wire or
+   a border. Ty: "power flags ... colliding with traces in the power flag rectangles, which is tough to
+   read."
+2. **Polarity reads at a glance** (L-002, `polarity`, `text_on_body`).
+   - A series diode or LED points left to right, or top to bottom.
+   - A shunt diode (anode to ground, or cathode to a rail) points cathode-up, toward the rail.
+   - Nothing touches a polarised body: no designator, no value, no pin name.
+   - A diode that has to break this rule (a negative charge pump drawn with its output on the right)
+     gets a note saying so.
+   - On Sage, D5 (VBUS → VSYS_RAW) and the charge LED were both drawn right to left.
+3. **A part belongs to the block whose circuit it serves** (L-003, `wrong_block`). Inside its block, a
+   part must share a signal net with something else in the block. A part that shares none is in the
+   wrong place, and the reader will take it for something else. R8, the battery-sense divider's low
+   side, sat inside `USB-C INPUT`, and Ty read it as an LED resistor. The same check found the charge
+   LED in `USB ESD` and the ADC filter cap in `BULK DECOUPLING`.
+4. **Rotate a two-pin part into its run** (L-004, `rotation`). If both pins' wires leave horizontally,
+   draw the part horizontal, and the reverse. "Vertical parts where they can be horizontal" is the most
+   common reason a sheet looks staggered.
+5. **Value and rating are on the drawing, not only in the fields** (L-005, `missing_value`,
+   `missing_rating`).
+   - Every C, L, R and F shows a value.
+   - Every C also shows a voltage rating, and every L and F a current rating: `C21 / 100nF / 50V`.
+   - A rating kept in a hidden field doesn't count. Sage's imported C2 carried `CAPACITANCE 22uF` and
+     `VOLTAGE RATING 25V`, both hidden, and Ty read it as "no value".
+
+**Text drawn on a rotated symbol flips.** KiCad keeps field text upright, so on a symbol turned 180°
+(or mirrored) a field justified *left* is drawn to the *left* of its anchor. On Sage, every estimate
+that ignored this said C6's designator was clear of the part. In fact it was printed across the
+plates, on 24 parts. Account for it in any generator or placer that positions fields.
+
+Also seen and not yet measured: Sage's R8 has its ground pin drawn at the top, so ground points up on
+a divider. That breaks rule 3 of **The standard** (positive up, ground down).
+
 ## Formatting lives in a table, never in the .kicad_sch
 
 **A generated drawing and a hand-formatted drawing cannot both be the source.** This is the single
@@ -527,3 +569,6 @@ It comes with obligations:
 - [ ] Netlist checked pin-for-pin against the design tables
 - [ ] ERC errors zero, every remaining warning explained in the gate doc rather than suppressed
 - [ ] Nothing overlaps; no part reachable only through a label that should have been a wire
+- [ ] `lint_schematic` run before and after, counts in the PR: `text_on_body`, `polarity`,
+      `power_collisions`, `wrong_block`, `rotation`, `missing_value`, `missing_rating`. Every
+      remaining item fixed or explained, and its "not measured" list read rather than assumed clean
