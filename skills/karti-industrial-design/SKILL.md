@@ -62,6 +62,21 @@ Prototype prints should match the production colorway closely enough to judge th
 - Plastic part ID moulded inside (`>PC+ABS<`, etc.).
 - Packaging: minimal, recyclable paper, no plastic windows; the box shows the device, not adjectives.
 
+## Appearance at the gates
+
+Function passing a gate does not pass the appearance. Ty signs off both, so the agent brings both.
+
+| Gate | What the agent brings | What Ty signs off |
+|---|---|---|
+| 01 Concept | An **ID concept sheet**: silhouette with at least one alternative, front/back/section views, mounting in use, CMF table, interaction states, and a line per visible feature naming the requirement or simulation that put it there | Silhouette, colourway, how it mounts and how it is used |
+| 02 EVT | An **appearance model** printed in the chosen colourway, photographed at the house angles, graded on the `ID` rubric with confidence | The model in hand |
+| 03 DVT | Production-intent parts: texture, colour match against the swatch, markings | Production appearance |
+
+- Draw the concept from the parts and the simulations, not before them. A visible feature that no
+  requirement explains is decoration. Say so, or remove it.
+- Ty's sign-off is recorded in the gate doc in his words, with the date.
+- Grade `ID` before Ty sees the work, as for every rubric dimension.
+
 ## Review checklist (attach to the enclosure PR)
 
 1. Silhouette and proportions screenshot (`fusion_screenshot`), front + iso.
