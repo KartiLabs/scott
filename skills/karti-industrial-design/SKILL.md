@@ -74,7 +74,7 @@ Function passing a gate does not pass the appearance. Ty signs off both, so the 
 
 - Draw the concept from the parts and the simulations, not before them. A visible feature that no
   requirement explains is decoration. Say so, or remove it.
-- Ty's sign-off is recorded in the gate doc in his words, with the date.
+- Ty's sign-off is recorded in the gate doc in Ty's own words, with the date.
 - Grade `ID` before Ty sees the work, as for every rubric dimension.
 
 ## Review checklist (attach to the enclosure PR)
