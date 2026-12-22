@@ -21,9 +21,10 @@ the calibration lessons in KartiLabs/scott-training (calibration/lessons.md).
 Whatever was not checked on a run is listed in `not_measured` with the reason (no netlist, no
 voltage for a capacitor). A check that is not run is not a pass.
 
-Geometry is approximate where KiCad's own renderer would be exact: text extents are estimated
+Geometry is approximate where KiCad's own renderer would be exact: text length is estimated
 (KiCad's schematic font runs ~0.94 x size per character) and bodies are the bounding box of the
-library graphics. Approximations are biased toward reporting, not hiding.
+library graphics. Approximations are biased toward reporting, not hiding. Text orientation, justify and
+height are KiCad's own, measured from its render: tests/kicad_text_render.py re-checks them.
 
 CLI:  python -m karti_hw.schlint path/to/root.kicad_sch [--json] [--limit N]
 """
@@ -133,24 +134,43 @@ def _f(node, i, default=0.0):
         return default
 
 
+# Where KiCad's stroke font puts the ink ACROSS a line of text, measured from `kicad-cli sch export svg`
+# (KiCad 10, sizes 1.27 and 2.54 mm, angles 0 and 90). Offsets run toward the text's own underside (+y for
+# horizontal text, +x for vertical) in units of the font size, to the top of the capitals; capitals are
+# one size tall. Horizontal text sits a further 0.26 mm higher. Brackets, slashes and descenders reach past
+# the capitals. Modelling v-centred text as +-size/2 about the anchor missed a Puck design-notes line
+# whose top half crossed its block's bottom border.
+CAP_TOP = {"top": 0.048, "": -0.537, "bottom": -1.123}
+CAP_SHIFT_H = -0.26
+ABOVE_CAPS, BELOW_BASE = 0.14, 0.38
+TALL = set("()[]{}/\\|")
+DESCENDS = set("gjpqy,;_") | TALL
+
+
 def text_box(txt: str, x, y, angle, size, justify=()) -> Box:
-    w, h = max(len(txt), 1) * size * CHAR_W, size
+    """Box of text DRAWN at `angle` with drawn `justify` (for a symbol field, pass _field_layout's result).
+
+    Vertical text reads bottom to top: `left` puts the anchor at its bottom end (text runs up), `right`
+    at its top end, and `top` puts the glyph tops at the anchor with the text to its right (+x)."""
+    length = max(len(txt), 1) * size * CHAR_W
     vertical = round(angle) % 180 == 90
-    if vertical:
-        w, h = h, w
+    v = "top" if "top" in justify else "bottom" if "bottom" in justify else ""
+    lo = CAP_TOP[v] * size + (0.0 if vertical else CAP_SHIFT_H)
+    hi = lo + size
+    chars = set(txt)
+    if chars & TALL:
+        lo -= ABOVE_CAPS * size
+    if chars & DESCENDS:
+        hi += BELOW_BASE * size
     if "left" in justify:
-        bx0 = x if not vertical else x - w / 2
+        a0 = -length if vertical else 0.0
     elif "right" in justify:
-        bx0 = x - w if not vertical else x - w / 2
+        a0 = 0.0 if vertical else -length
     else:
-        bx0 = x - w / 2
-    if "bottom" in justify and not vertical:
-        by0 = y - h
-    elif "top" in justify and not vertical:
-        by0 = y
-    else:
-        by0 = y - h / 2
-    return Box(bx0, by0, bx0 + w, by0 + h)
+        a0 = -length / 2
+    if vertical:
+        return Box(x + lo, y + a0, x + hi, y + a0 + length)
+    return Box(x + a0, y + lo, x + a0 + length, y + hi)
 
 
 PAPER = {"A5": (210, 148), "A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594),
@@ -284,20 +304,54 @@ def _effects(node):
     return size, just, hidden or own_hide
 
 
-def _field_justify(just, angle, mirror):
-    """KiCad keeps field text upright: on a symbol turned 180 degrees (or mirrored about Y) a field's
-    left/right justification is drawn flipped. Missing this put Sage's capacitor designators across
-    their own plates while every estimate said they were clear."""
-    flip_h = (round(angle) % 360 == 180) != (mirror == "y")
-    flip_v = (round(angle) % 360 == 180) != (mirror == "x")
+def _field_layout(field_angle, just, angle, mirror):
+    """How KiCad draws a symbol field: (drawn angle 0 or 90, drawn justify).
+
+    A field's angle and justify are stored in the SYMBOL's frame and go through the symbol's transform
+    (rotate, then mirror) like its graphics do; KiCad then keeps the text upright. So, on a symbol at 90,
+    a field stored at 90 is drawn horizontal and one stored at 0 is drawn vertical, the reverse of
+    reading the stored angle as the drawn one (Puck Q1, JR1, D1, D2, SW1: 9 false text/text hits, and
+    the genuinely vertical case scored clean). Justify, by the same transform:
+      left/right  flips when the text's reading direction ends up pointing left or down
+      top/bottom  flips when the text's own "up" ends up on its drawn underside
+    Measured on all 48 rotation x mirror x angle x justify cases with `kicad-cli sch export pdf`
+    (KiCad 10). Missing the flip put Sage's capacitor designators across their own plates."""
+    fa = math.radians(field_angle)
+    ux, uy = xform(math.cos(fa), math.sin(fa), 0, 0, angle, mirror)       # reading direction, sheet axes
+    vx, vy = xform(-math.sin(fa), math.cos(fa), 0, 0, angle, mirror)      # the text's own "up"
+    vertical = abs(uy) > abs(ux)
+    flip_h = uy > 0 if vertical else ux < 0
+    flip_v = vx > 0 if vertical else vy > 0          # drawn up is -x for vertical text, -y for horizontal
     swap = {"left": "right", "right": "left"} if flip_h else {}
     swap.update({"top": "bottom", "bottom": "top"} if flip_v else {})
-    return tuple(swap.get(j, j) for j in just)
+    return (90 if vertical else 0), tuple(swap.get(j, j) for j in just)
 
 
-def load_sheet(path: Path, name: str) -> Sheet:
+TEXT_VAR = re.compile(r"\$\{([^}]+)\}")
+
+
+def text_vars(root: Path) -> dict[str, str]:
+    """The project's text variables (Project Settings > Text Variables) plus the built-ins a sheet
+    commonly shows, so text is measured as KiCad draws it: Sage's title block reads `${ENG_APP_DATE}`
+    and is drawn `--/--/--`, half the length, and the long form ran into the text beside it."""
+    out = {"FILENAME": root.name, "#": "1", "##": "1"}
+    pro = root.with_suffix(".kicad_pro")
+    try:
+        out.update({str(k): str(v) for k, v in (json.loads(pro.read_text()).get("text_variables") or {}).items()})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return out
+
+
+def expand(txt: str, tv: dict[str, str]) -> str:
+    """Resolve ${VAR}; an unknown one stays as written, which is how KiCad draws it."""
+    return TEXT_VAR.sub(lambda m: tv.get(m.group(1), m.group(0)), txt) if "${" in txt else txt
+
+
+def load_sheet(path: Path, name: str, tv: dict[str, str] | None = None) -> Sheet:
     tree = parse(path.read_text())
     sh = Sheet(name=name, path=path)
+    tv = tv if tv is not None else text_vars(path)
     libs = {c[1]: c for c in children(child(tree, "lib_symbols") or ["lib_symbols"], "symbol")}
 
     for s in children(tree, "symbol"):
@@ -331,8 +385,8 @@ def load_sheet(path: Path, name: str) -> Sheet:
                 value_hidden = hidden
             if key not in ("Footprint", "Datasheet", "Description") and not hidden and val and val != "~":
                 pat = child(prop, "at")
-                texts.append((key, val, text_box(val, _f(pat, 1), _f(pat, 2), _f(pat, 3), size,
-                                                 _field_justify(just, A, mirror))))
+                drawn, djust = _field_layout(_f(pat, 3), just, A, mirror)
+                texts.append((key, val, text_box(expand(val, tv), _f(pat, 1), _f(pat, 2), drawn, size, djust)))
         sh.symbols.append(Sym(fields.get("Reference", "?"), fields.get("Value", ""), lid[1], X, Y, A, mirror,
                               power, body, pins, texts, fields, value_hidden, name))
 
@@ -348,7 +402,7 @@ def load_sheet(path: Path, name: str) -> Sheet:
         at = child(t, "at")
         size, just, hidden = _effects(t)
         if not hidden:
-            sh.texts.append((t[1], text_box(t[1], _f(at, 1), _f(at, 2), _f(at, 3), size, just), _f(at, 1), _f(at, 2)))
+            sh.texts.append((t[1], text_box(expand(t[1], tv), _f(at, 1), _f(at, 2), _f(at, 3), size, just), _f(at, 1), _f(at, 2)))
     for kind in ("label", "global_label", "hierarchical_label"):
         for lab in children(tree, kind):
             at = child(lab, "at")
@@ -371,13 +425,14 @@ def load_sheet(path: Path, name: str) -> Sheet:
 def load_design(root: Path) -> list[Sheet]:
     """The root sheet and every sub-sheet it references (recursively), each once."""
     seen, out = set(), []
+    tv = text_vars(root)
 
     def visit(path: Path, name: str):
         key = path.resolve()
         if key in seen or not path.exists():
             return
         seen.add(key)
-        out.append(load_sheet(path, name))
+        out.append(load_sheet(path, name, tv))
         for sub in children(parse(path.read_text()), "sheet"):
             props = {p[1]: p[2] for p in children(sub, "property") if len(p) > 2}
             f = props.get("Sheetfile") or props.get("Sheet file")
@@ -763,7 +818,8 @@ CONSUMES = {"input", "power_in"}
 
 TRANSPARENT_REF = re.compile(r"^(JR|JP|FB|L|NT)\d", re.I)       # jumpers, ferrites, inductors, net ties
 TRANSPARENT_VAL = re.compile(r"^(0|0R|0R0|0 ?ohm|0\u03a9|jumper|short)$", re.I)
-CONNECTOR_REF = re.compile(r"^(J|P|CN|USB|BT)\d", re.I)
+CONNECTOR_REF = re.compile(r"^(J|P|CN|USB)\d", re.I)
+BATTERY_REF = re.compile(r"^BT\d", re.I)
 
 
 def _flow_edges(sh: Sheet, rails: set[str], external: frozenset = frozenset()):
@@ -774,10 +830,14 @@ def _flow_edges(sh: Sheet, rails: set[str], external: frozenset = frozenset()):
     a Schottky and a load switch, all of them passive pins:
       jumpers, 0R links, ferrites, inductors   pass the net through unchanged
       diodes                                   anode -> cathode
-      FETs (pins S, D)                         source -> drain, unless the source is ground
+      FETs (pins S, D)                         from whichever of S or D is driven first, and only that
+                                               way: a load switch runs source -> drain, a reverse-
+                                               polarity P-FET drain -> source (Puck Q1); ground excluded
     A series part inside a titled block becomes the driver downstream of itself, so a load switch is
-    seen to feed the regulator after it. A rail with no driver anywhere enters through its connector; a
-    rail that arrives from another sheet does not (on Sage that made a UART header "feed" the ESP32).
+    seen to feed the regulator after it. A battery's + pin drives its net. A rail with no driver anywhere
+    enters through its connector, but not through a connector's power_in pin: that is a probe sensing
+    the rail (Puck J1 VTref on the SWD header "fed" the coin cell). A rail that arrives from another
+    sheet does not enter through a connector either (on Sage that made a UART header "feed" the ESP32).
     """
     blocks = blocks_of(sh)
 
@@ -812,31 +872,43 @@ def _flow_edges(sh: Sheet, rails: set[str], external: frozenset = frozenset()):
     for x in syms:
         b = block_of(x)
         for p in x.pins:
-            if ok(p.net) and p.etype in DRIVES and b is not None:
+            if ok(p.net) and b is not None and (p.etype in DRIVES or (BATTERY_REF.match(x.ref) and p.name == "+")):
                 drivers.setdefault(find(p.net), set()).add(b)
     from_elsewhere = {find(n) for n in external if n in parent} | {n for n in external}
     for x in syms:
         if CONNECTOR_REF.match(x.ref) and not x.ref.upper().startswith("TP"):
             b = block_of(x)
             for p in x.pins:
-                if (b is not None and ok(p.net) and p.net in rails and find(p.net) not in drivers
-                        and find(p.net) not in from_elsewhere):
+                if (b is not None and ok(p.net) and p.net in rails and p.etype != "power_in"
+                        and find(p.net) not in drivers and find(p.net) not in from_elsewhere):
                     drivers.setdefault(find(p.net), set()).add(b)
 
-    series = []
+    series = []                         # (part, from net, to net); a FET's direction is settled below
     for x in syms:
         names = {p.name.upper(): p for p in x.pins}
         if "A" in names and "K" in names and len(x.pins) == 2:
-            series.append((x, names["A"].net, names["K"].net))
+            series.append([x, names["A"].net, names["K"].net, True])
         elif {"S", "D"} <= set(names) and ok(names["S"].net) and ok(names["D"].net):
-            series.append((x, names["S"].net, names["D"].net))
+            series.append([x, names["S"].net, names["D"].net, False])
 
     edges: dict[tuple, set] = {}
     for _ in range(12):
         changed = False
-        for x, f, t in series:
+        for entry in series:
+            x, f, t, fixed = entry
             if not (ok(f) and ok(t)):
                 continue
+            if not fixed:
+                # the side that is driven first is the input; once chosen, never run it back the other way
+                fd, td = find(f) in drivers, find(t) in drivers
+                if fd == td:
+                    if fd:                  # driven from both sides already: it carries nothing new
+                        entry[1] = entry[2] = ""
+                        entry[3] = True
+                    continue
+                if td:
+                    entry[1], entry[2] = f, t = t, f
+                entry[3] = True
             src = drivers.get(find(f), set())
             if not src:
                 continue

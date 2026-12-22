@@ -25,6 +25,17 @@ LIB = """
     (symbol "T:REG" (symbol "REG_0_1" (rectangle (start -5.08 -2.54) (end 5.08 2.54)))
       (symbol "REG_1_1" (pin power_in line (at -7.62 0 0) (length 2.54) (name "VIN") (number "1"))
                         (pin power_out line (at 7.62 0 180) (length 2.54) (name "VOUT") (number "2"))))
+    (symbol "T:BAT" (symbol "BAT_0_1" (rectangle (start -1.524 -0.508) (end 1.524 0.508)))
+      (symbol "BAT_1_1" (pin passive line (at 0 2.54 270) (length 2.032) (name "+") (number "1"))
+                        (pin passive line (at 0 -2.54 90) (length 2.032) (name "-") (number "2"))))
+    (symbol "T:PMOS" (symbol "PMOS_0_1" (rectangle (start -1.27 -1.27) (end 1.27 1.27)))
+      (symbol "PMOS_1_1" (pin input line (at -3.81 0 0) (length 2.54) (name "G") (number "1"))
+                         (pin passive line (at 2.54 -3.81 90) (length 2.54) (name "S") (number "2"))
+                         (pin passive line (at 2.54 3.81 270) (length 2.54) (name "D") (number "3"))))
+    (symbol "T:PROBE" (symbol "PROBE_0_1" (rectangle (start -2.54 -2.54) (end 2.54 2.54)))
+      (symbol "PROBE_1_1" (pin power_in line (at -5.08 0 0) (length 2.54) (name "VTref") (number "1"))))
+    (symbol "T:CONN" (symbol "CONN_0_1" (rectangle (start -2.54 -2.54) (end 2.54 2.54)))
+      (symbol "CONN_1_1" (pin passive line (at -5.08 0 0) (length 2.54) (name "VIN") (number "1"))))
     (symbol "T:GND" (power) (symbol "GND_0_1" (polyline (pts (xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27))))
       (symbol "GND_1_1" (pin power_in line (at 0 0 270) (length 0) (name "GND") (number "1"))))
   )
@@ -59,7 +70,7 @@ def counts(body: str, **nets) -> dict:
         for s in sh.symbols:
             for pin in s.pins:
                 pin.net = nets.get(f"{s.ref}.{pin.number}", "")
-    rails = {"GND"}
+    rails = {"GND", "VDD"}
     out = {}
     sh = sheets[0]
     for x in sh.symbols:
@@ -177,6 +188,49 @@ case("capacitor rated too close to its rail", "rating_margin",
      bad_nets={"C1.1": "5V", "C1.2": "GND"}, good_nets={"C1.1": "5V", "C1.2": "GND"})
 
 
+# ---- Puck, rev A: three false readings, each checked against `kicad-cli sch export pdf` --------------
+
+def fields(lib, x, y, angle, fa, rows, just="right"):
+    """A symbol whose visible fields are stacked 2.54 mm apart below (fx, fy), each stored at angle fa."""
+    (fx, fy), texts = rows[0], rows[1]
+    props = "".join(f'\n    (property "{k}" "{v}" (at {fx} {fy + 2.54 * i} {fa}) (effects (font (size 1.27 1.27)) (justify {just})))'
+                    for i, (k, v) in enumerate(texts))
+    return f'\n  (symbol (lib_id "{lib}") (at {x} {y} {angle}) (unit 1){props})'
+
+
+Q1_FIELDS = ((48.26, 46.99), (("Reference", "Q1"), ("Value", "DMG2301L"), ("Rating", "20V P-ch")))
+# Puck Q1: on a part at 90, fields stored at 90 are drawn upright and stacked (clean); stored at 0 they
+# are drawn vertical, and the stacked columns run into each other (the real defect)
+case("fields on a 90-degree part, stored at 0 (drawn vertical)", "overlap:text/text",
+     fields("T:R", 45.72, 40.64, 90, 0, Q1_FIELDS),
+     fields("T:R", 45.72, 40.64, 90, 90, Q1_FIELDS))
+# Puck J1: an SWD header's VTref is a power_in pin sensing VDD, not where VDD enters. A connector whose pin
+# is the rail's real way in (passive) still counts.
+case("a probe's VTref pin is not the rail's entry", "signal_flow",
+     block("SENSOR", 20, 20, 120, 80) + block("POWER IN", 20, 100, 120, 160)
+     + sym("T:REG", "U1", "SHT45", 60, 50) + sym("T:CONN", "J1", "VIN", 60, 130),
+     block("SENSOR", 20, 20, 120, 80) + block("SWD DEBUG", 20, 100, 120, 160)
+     + sym("T:REG", "U1", "SHT45", 60, 50) + sym("T:PROBE", "J1", "SWD", 60, 130),
+     bad_nets={"U1.1": "VDD", "U1.2": "3V3", "J1.1": "VDD"},
+     good_nets={"U1.1": "VDD", "U1.2": "3V3", "J1.1": "VDD"})
+# Puck BT1 + Q1: the cell's + pin drives, and a reverse-polarity P-FET carries it drain -> source
+CELL_NETS = {"BT1.1": "BATP", "BT1.2": "GND", "Q1.1": "GND", "Q1.3": "BATP", "Q1.2": "VSYS",
+             "U1.1": "VSYS", "U1.2": "3V3"}
+case("coin cell drawn after the load it feeds", "signal_flow",
+     block("LOAD", 20, 20, 90, 80) + block("COIN CELL", 120, 20, 190, 80)
+     + sym("T:REG", "U1", "LDO", 50, 50) + sym("T:BAT", "BT1", "CR2032", 140, 50) + sym("T:PMOS", "Q1", "DMG2301L", 165, 50),
+     block("COIN CELL", 20, 20, 90, 80) + block("LOAD", 120, 20, 190, 80)
+     + sym("T:BAT", "BT1", "CR2032", 40, 50) + sym("T:PMOS", "Q1", "DMG2301L", 65, 50) + sym("T:REG", "U1", "LDO", 150, 50),
+     bad_nets=CELL_NETS, good_nets=CELL_NETS)
+# Puck DESIGN NOTES: a line whose top half crosses its own block's bottom border. KiCad's stroke font sits
+# higher than +-size/2 about the anchor, and brackets reach higher still.
+case("note line across its block's bottom border", "overlap:border/content",
+     block("DESIGN NOTES", 20, 30, 120, 60)
+     + '\n  (text "3. Lift JR1 (P-2 check)" (at 22 60.8 0) (effects (font (size 1.27 1.27)) (justify left)))',
+     block("DESIGN NOTES", 20, 30, 120, 60)
+     + '\n  (text "3. Lift JR1 (P-2 check)" (at 22 57 0) (effects (font (size 1.27 1.27)) (justify left)))')
+
+
 def sheet_connections_case():
     """A net that leaves the sheet must be listed in its SHEET CONNECTIONS table."""
     def run(listed):
@@ -192,6 +246,52 @@ def sheet_connections_case():
                     p_.net = p_.net_full = {"1": "CHG_PG", "2": "GND"}[p_.number]
         return len([i for i in schlint.check_sheet_connections([sa, sb]) if i["sheet"] == "power"])
     return run([]), run(["CHG_PG", "GND"])
+
+
+# What KiCad 10 drew, read back from `kicad-cli sch export pdf` (tests/kicad_text_render.py re-measures it):
+# (symbol angle, mirror, field angle, stored justify) -> (drawn angle, drawn justify)
+KICAD_FIELD_LAYOUT = {
+    (90, None, 90, "left"): (0, "right"), (90, None, 0, "left"): (90, "left"),
+    (270, None, 0, "left"): (90, "right"), (270, None, 90, "left"): (0, "left"),
+    (180, None, 0, "left"): (0, "right"), (0, "y", 0, "left"): (0, "right"),
+    (0, "x", 90, "left"): (90, "right"), (90, "x", 0, "left"): (90, "right"),
+    (90, "y", 90, "left"): (0, "left"), (180, "x", 90, "left"): (90, "left"),
+    (90, None, 90, "top"): (0, "bottom"), (0, "x", 0, "top"): (0, "bottom"),
+    (0, "y", 90, "top"): (90, "bottom"), (270, "y", 0, "top"): (90, "top"),
+}
+
+
+def field_layout_case():
+    wrong = {k: schlint._field_layout(k[2], (k[3],), k[0], k[1]) for k in KICAD_FIELD_LAYOUT}
+    wrong = {k: (a, j[0]) for k, (a, j) in wrong.items() if (a, j[0]) != KICAD_FIELD_LAYOUT[k]}
+    return wrong
+
+
+def flow_direction_case():
+    """Reverse-polarity P-FET in its own block: the cell feeds it, it feeds the load, and nothing runs
+    back from it into the cell's block (U2 there watches the cell voltage)."""
+    p = sheet(block("CELL", 20, 20, 70, 80) + block("PROTECTION", 80, 20, 130, 80) + block("LOAD", 140, 20, 190, 80)
+              + sym("T:BAT", "BT1", "CR2032", 30, 50) + sym("T:REG", "U2", "MON", 55, 40)
+              + sym("T:PMOS", "Q1", "DMG2301L", 100, 50) + sym("T:REG", "U1", "LDO", 165, 50))
+    sh = schlint.load_design(p)[0]
+    nets = {**CELL_NETS, "U2.1": "BATP", "U2.2": "MON_OUT"}
+    for x in sh.symbols:
+        for pin in x.pins:
+            pin.net = pin.net_full = nets.get(f"{x.ref}.{pin.number}", "")
+    blocks, edges = schlint._flow_edges(sh, {"GND"})
+    t = {i: title for i, (_, title) in enumerate(blocks)}
+    return {(t[a], t[b]) for a, b in edges}
+
+
+def text_vars_case():
+    """Sage's title block: `${ENG_APP_DATE}` is drawn `--/--/--`. Measured raw, it runs into its neighbour."""
+    body = ('\n  (text "${ENG_APP_DATE}" (at 20 50 0) (effects (font (size 1.27 1.27)) (justify left)))'
+            '\n  (text "PROJECT" (at 30.5 50 0) (effects (font (size 1.27 1.27)) (justify left)))')
+    p = sheet(body)
+    raw = counts(body)["overlap:text/text"]
+    p.with_suffix(".kicad_pro").write_text('{"text_variables": {"ENG_APP_DATE": "--/--/--"}}')
+    sh = schlint.load_design(p)[0]
+    return raw, sum(1 for i in schlint.check_overlap(sh) if i["class"] == "text/text")
 
 
 def main():
@@ -210,7 +310,19 @@ def main():
     ok = rv == {"VNEG": None, "GND": 0.0, "AGND": 0.0, "3V3": 3.3, "VPOS_IN": 15.0, "-20V": -20.0}
     failed += not ok
     print(f"{'PASS' if ok else 'FAIL'}  {'rail_voltage':17s} names and rails: map: {rv}")
-    total = len(CASES) + 2
+    wrong = field_layout_case()
+    failed += bool(wrong)
+    print(f"{'PASS' if not wrong else 'FAIL'}  {'field layout':17s} drawn angle/justify match KiCad's render: "
+          f"{len(KICAD_FIELD_LAYOUT) - len(wrong)}/{len(KICAD_FIELD_LAYOUT)} {wrong or ''}")
+    e = flow_direction_case()
+    ok = {("CELL", "PROTECTION"), ("PROTECTION", "LOAD")} <= e and ("PROTECTION", "CELL") not in e
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  {'signal_flow':17s} P-FET carries drain -> source, and not back: {sorted(e)}")
+    raw, expanded = text_vars_case()
+    ok = raw >= 1 and expanded == 0
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  {'text variables':17s} ${{VAR}} measured as drawn: raw={raw} expanded={expanded}")
+    total = len(CASES) + 5
     print(f"\n{total - failed}/{total} passed")
     return 1 if failed else 0
 

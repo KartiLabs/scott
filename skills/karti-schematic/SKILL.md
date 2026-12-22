@@ -388,16 +388,35 @@ flow and readability." They are, in the same tool:
   agrees with Sage's own checker.
 - **`signal_flow`**: a block is drawn after the block that feeds it: to its right on the same row, or
   on a later row. Direction comes from pin types (output → input, power_out → power_in), carried
-  through jumpers, 0 Ω links and ferrites unchanged, diodes anode → cathode, and FETs source → drain. A
-  rail with no driver anywhere enters at its connector. On Sage's power sheet it found the 3V3
-  regulator drawn to the left of the load switch that feeds it.
+  through jumpers, 0 Ω links and ferrites unchanged, and diodes anode → cathode. A rail with no driver
+  anywhere enters at its connector. On Sage's power sheet it found the 3V3 regulator drawn to the left
+  of the load switch that feeds it.
+
+**Battery circuits flow from the cell.** A `BT` part's `+` pin drives its net. A FET carries direction
+from whichever of S or D is driven first, and only that way: a load switch runs source → drain, a
+reverse-polarity P-FET drain → source (the cell is on the drain). A FET driven from both sides carries
+nothing. A connector's `power_in` pin (VTref on an SWD header) senses the rail, it is not where the
+rail enters. On Puck, getting these wrong made the debug header "feed" the coin cell.
 - **`sheet_connections`**: every net that leaves a sheet is in that sheet's `SHEET CONNECTIONS` table.
   On Sage, `CHG_PG` and `CHG_STAT` were added later and never listed.
 
-**Text drawn on a rotated symbol flips.** KiCad keeps field text upright, so on a symbol turned 180°
-(or mirrored) a field justified *left* is drawn to the *left* of its anchor. On Sage, every estimate
-that ignored this said C6's designator was clear of the part. In fact it was printed across the
-plates, on 24 parts. Account for it in any generator or placer that positions fields.
+**A field's angle and justify are in the symbol's frame, not the sheet's.** KiCad turns them with the
+symbol (rotate, then mirror) and then keeps the text upright:
+
+- **On a part at 90° or 270°, a field stored at 90 is drawn horizontal, and one stored at 0 is drawn
+  vertical.** To get upright designators beside a rotated part, store the fields at 90. On Puck, the
+  lint read it the other way round: 9 false text/text hits on Q1, JR1, D1, D2 and SW1, and the one
+  genuinely vertical stack scored clean.
+- **Left/right flips** when the text's reading direction ends up pointing left or down (180°; 90°
+  with angle 90; 270° with angle 0; a mirror across Y). **Top/bottom flips** when the text's own top
+  ends up underneath. So on a symbol turned 180°, a field justified *left* is drawn to the *left* of its
+  anchor. On Sage, ignoring this put C6's designator "clear" of the plates it was printed across.
+- The stroke font sits about 0.26 mm above where ±size/2 about the anchor puts it, and brackets and
+  descenders reach past the capitals. A note line can cross a block border that the anchor says it
+  clears (Puck's DESIGN NOTES).
+
+`tests/kicad_text_render.py` re-measures all of this against `kicad-cli sch export pdf`. Run it after
+a KiCad upgrade. Account for it in any generator or placer that positions fields.
 
 Also seen and not yet measured: Sage's R8 has its ground pin drawn at the top, so ground points up on
 a divider. That breaks rule 3 of **The standard** (positive up, ground down).
