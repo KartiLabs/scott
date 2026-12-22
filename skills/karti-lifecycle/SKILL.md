@@ -142,9 +142,9 @@ scope is how a 28-segment board gets called review-ready.
 | # | Phase | Question | Must exist before the gate passes |
 |---|---|---|---|
 | 00 | Ideation | Worth building? | `docs/requirements/brief.md`: problem, user, where it lives, must/nice-to-haves, target price and COGS ceiling |
-| 01 | Concept | Can it be built? | PRD, operating-environment spec, block diagram + power budget, key parts with alternates, ERC-clean schematic (or every item explained), first COGS estimate under ceiling, enclosure concept |
-| 02 | EVT | Does the design work? | DRC-clean layout, DFM review, EVT build log, bring-up results, firmware on target, test results against every requirement |
-| 03 | DVT | Does it hold up? | Production-intent design, released mechanical drawings, environmental/drop/ESD results, pre-compliance, design freeze |
+| 01 | Concept | Can it be built? | PRD, operating-environment spec, block diagram + power budget, key parts with alternates, ERC-clean schematic (or every item explained), first COGS estimate under ceiling, enclosure concept, **industrial design concept with Ty's appearance sign-off** (`karti-industrial-design`) |
+| 02 | EVT | Does the design work? | DRC-clean layout, DFM review, EVT build log, bring-up results, firmware on target, test results against every requirement, **appearance model accepted by Ty** |
+| 03 | DVT | Does it hold up? | Production-intent design, released mechanical drawings, environmental/drop/ESD results, pre-compliance, design freeze, **production appearance signed off** |
 | 04 | PVT | Repeatable? | Pilot run, work instructions per station, fixtures + yield data, confirmed COGS (private), certification |
 | 05 | Production | Ship and sustain | Release, provisioning/OTA, RMA process, ECOs |
 
