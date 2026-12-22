@@ -305,7 +305,7 @@ where wire/symbol and wire/text collisions come from.
 
 ## Rules from calibration round 1
 
-In calibration round 1 (KartiLabs/scott-training, `calibration/lessons.md`), Ty graded six Sage
+In calibration round 1 (KartiLabs/puck, `calibration/lessons.md`), Ty graded six Sage
 snapshots blind against the agent. The grades agreed, but Ty's notes named five defects that none of
 the agent's evidence mentioned. Each one is now a rule, and each is measured by `lint_schematic`
 (karti-hw). Run it before and after every schematic change, and put the counts in the PR next to ERC.
