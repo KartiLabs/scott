@@ -1,7 +1,7 @@
 """Schematic lint: the readability defects ERC cannot see, measured from the .kicad_sch files.
 
 Each check exists because a reviewer found the defect by eye and no tool counted it. The source is
-the calibration lessons in KartiLabs/scott-training (calibration/lessons.md).
+the calibration lessons in KartiLabs/puck (calibration/lessons.md).
 
   overlap            anything drawn on anything else, ONE count over every class in OVERLAP_CLASSES:
                      symbol/symbol, symbol/text, text/text, wire/symbol, wire/text, wire/wire,

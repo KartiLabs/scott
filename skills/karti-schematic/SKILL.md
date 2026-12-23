@@ -305,7 +305,7 @@ where wire/symbol and wire/text collisions come from.
 
 ## Rules from calibration round 1
 
-In calibration round 1 (KartiLabs/scott-training, `calibration/lessons.md`), Ty graded six Sage
+In calibration round 1 (KartiLabs/puck, `calibration/lessons.md`), Ty graded six Sage
 snapshots blind against the agent. The grades agreed, but Ty's notes named five defects that none of
 the agent's evidence mentioned. Each one is now a rule, and each is measured by `lint_schematic`
 (karti-hw). Run it before and after every schematic change, and put the counts in the PR next to ERC.
@@ -345,6 +345,32 @@ the agent's evidence mentioned. Each one is now a rule, and each is measured by 
    rails: {VPOS: 15, VNEG: -15, VGG: 22, VEE: -20}
    ```
    Capacitors on rails with no known voltage are listed under `not_measured`, never passed silently.
+
+## Rules from the Puck schematic grade
+
+Ty graded Puck rev A (KartiLabs/scott-training, `calibration/lessons.md`) one point below the agent on
+`FN`: the first time the agent graded its own function too kindly. Both notes Ty wrote are rules now.
+
+7. **Draw the part that goes on the board, not the thing the user puts in it** (L-007). A
+   field-replaceable item (coin cell, battery pack, fuse, SIM, a sensor on a cable) is drawn as the
+   board part that receives it: the holder, connector, socket or clip. Its value is that part's
+   manufacturer part number. The item itself is a separate BOM line with no board placement, and a
+   design note says who fits it.
+   - Puck rev A drew `Device:Battery_Cell` with value `CR2032` and the Keystone 3034 holder hidden in
+     the footprint field. The sheet showed a battery soldered to the board, and a BOM built from it
+     ordered a cell and no holder. Ty: "There is no connector or electrode for the battery connection
+     to the board."
+   - KiCad has no holder symbol. Draw one in the project library (Puck: `Puck:CoinCell_Holder`, a cell
+     inside a dashed retainer outline) and register it in the project's `sym-lib-table`.
+   - When the board itself is a contact (a coin cell's − pad, a spring-contact landing), say so in a
+     note and give the footprint pad.
+   - **Before grading `FN`, walk the product's life, not only its netlist.** Ty's questions: how will
+     a user use it, what is field replaceable, and how will it be manufactured? Every answer that
+     touches the board needs a part on the drawing.
+8. **Block titles name the function only** (L-008). Never `(OPTIONAL)`, `(DNP)` or `(PROTO ONLY)` in a
+   title. What is fitted changes between builds; the drawing can't know which build you hold. Mark
+   parts that may be left off with KiCad's DNP attribute (or a `Config` field) so the BOM decides, and
+   put the reason in a design note: `Y1, C5, C6 may be DNP; firmware then uses the RC clock.`
 
 ### Composition is measured too
 
@@ -634,3 +660,6 @@ It comes with obligations:
 - [ ] `lint_schematic` run before and after, every count in the PR beside ERC, `overlap` at zero in every class. Every remaining item
       fixed or explained, and its `not_measured` list read rather than assumed clean
 - [ ] Every capacitor rated ≥ 1.5× the voltage across it (2× for X5R/X7R); unknown rails in `karti.yml`
+- [ ] Every field-replaceable item drawn as the board part that receives it (holder, connector,
+      socket), with that part's MPN; the item itself a BOM line with no placement (L-007)
+- [ ] No block title says optional, DNP or proto-only; fitting is the BOM's call (L-008)
