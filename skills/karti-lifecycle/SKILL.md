@@ -143,12 +143,26 @@ scope is how a 28-segment board gets called review-ready.
 |---|---|---|---|
 | 00 | Ideation | Worth building? | `docs/requirements/brief.md`: problem, user, where it lives, must/nice-to-haves, target price and COGS ceiling |
 | 01 | Concept | Can it be built? | PRD, operating-environment spec, block diagram + power budget, key parts with alternates, ERC-clean schematic (or every item explained), first COGS estimate under ceiling, enclosure concept, **industrial design concept with Ty's appearance sign-off** (`karti-industrial-design`) |
-| 02 | EVT | Does the design work? | DRC-clean layout, DFM review, EVT build log, bring-up results, firmware on target, test results against every requirement, **appearance model accepted by Ty** |
-| 03 | DVT | Does it hold up? | Production-intent design, released mechanical drawings, environmental/drop/ESD results, pre-compliance, design freeze, **production appearance signed off** |
+| 02 | EVT | Does the design work? | DRC-clean layout, DFM review, EVT build log, bring-up results, firmware on target, test results against every requirement, **cost review from a priced BOM**, **appearance model accepted by Ty** |
+| 03 | DVT | Does it hold up? | Production-intent design, released mechanical drawings, environmental/drop/ESD results, pre-compliance, design freeze, **cost review from supplier quotes, tooling included**, **production appearance signed off** |
 | 04 | PVT | Repeatable? | Pilot run, work instructions per station, fixtures + yield data, confirmed COGS (private), certification |
-| 05 | Production | Ship and sustain | Release, provisioning/OTA, RMA process, ECOs |
+| 05 | Production | Ship and sustain | Release, provisioning/OTA, RMA process, ECOs, each with its cost impact |
 
 Full detail: https://github.com/KartiLabs/karti.co/blob/main/docs/LIFECYCLE.md
+
+### Cost at every gate
+
+From Concept on, no gate is ready until `docs/cost/estimate.md` is updated for it. It shows, at the planned volume:
+
+- expected BOM and landed cost per unit, each with a low and a high
+- tooling, and what is left at the target retail price, against the COGS ceiling from the brief
+- what the numbers rest on: judgment, public listings, quotes or actual cost
+- how each custom part is made now and in production, and the volume where the method changes. Say so if anything
+  still needs machining in production
+
+**Tell Ty the expected BOM and landed cost against the target, unprompted**, in every gate review and whenever
+asked where a product stands. Over the ceiling, the gate waits for Ty's written decision in that file. Public
+repos get totals and ranges by block; part prices and quotes go to Karti Ops.
 
 ## Repo layout (every product repo)
 
@@ -181,7 +195,7 @@ docs/requirements/  docs/architecture/  docs/dfm/  docs/test/  docs/builds/  doc
      and one block of `karti.yml`. Keep it that way: don't scatter the company name through the
      sources.
 6. **Public vs private.** Product repos are public. Never add supplier names tied to prices, quotes, price
-   links, distributor part numbers, customer names or costs. Those go to Karti Ops (private). Manufacturer
+   links, distributor part numbers, customer names or part costs. Those go to Karti Ops (private); cost totals and ranges by block are public. Manufacturer
    names and MPNs are fine.
 7. **Explain, don't hide.** If a check item is intentionally left (e.g. an off-grid warning from an import),
    record why in the gate doc instead of suppressing it silently.
